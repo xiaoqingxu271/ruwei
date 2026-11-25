@@ -8,6 +8,8 @@ spring:
     clean-disabled: false
 
 app:
+  agent:
+    provider: mock
   image:
     # 测试一律用 Mock，避免请求外部模型、消耗额度或依赖网络
     provider: mock

@@ -1,0 +1,135 @@
+package com.lc.aiphotoediting.agent;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 无模型 Key 时的规则规划器。只规划已注册的 9 个文档工具，
+ * 未实现的能力明确说明，不生成注定失败的计划。
+ */
+public class MockPlanner implements Planner {
+
+    private static final String FALLBACK = "没太理解这条指令，换个说法或说得更具体一些。";
+    private static final String UNAVAILABLE =
+            "这个能力还在开发中，先试试翻转、旋转、缩放、透明度、显隐、排序或裁剪。";
+
+    private static final Pattern NUMBER = Pattern.compile("(-?\\d+(?:\\.\\d+)?)");
+    private static final Pattern RATIO = Pattern.compile("(\\d{1,2})\\s*:\\s*(\\d{1,2})");
+    private static final List<String> FUTURE_WORDS = List.of(
+            "背景", "超分", "扩图", "拆层", "消除", "调色", "营销", "生成", "海报");
+
+    @Override
+    public PlanResult plan(String goal, String brief) {
+        String text = goal == null ? "" : goal;
+        List<ToolCall> calls = new ArrayList<>();
+        for (String fragment : text.split("(?:然后|接着|再|，|,|。|;|；)")) {
+            ToolCall call = match(fragment.strip());
+            if (call != null) {
+                calls.add(call);
+            }
+        }
+        if (!calls.isEmpty()) {
+            return new PlanResult("", calls);
+        }
+        boolean future = FUTURE_WORDS.stream().anyMatch(text::contains);
+        return new PlanResult(future ? UNAVAILABLE : FALLBACK, List.of());
+    }
+
+    private static ToolCall match(String fragment) {
+        if (fragment.isBlank()) {
+            return null;
+        }
+        if (fragment.contains("垂直翻转")) {
+            return flip("vertical");
+        }
+        if (fragment.contains("水平翻转") || fragment.contains("翻转")) {
+            return flip("horizontal");
+        }
+        if (fragment.contains("旋转")) {
+            Double angle = firstNumber(fragment);
+            return call("rotate_layer", Map.of("rotation", angle == null ? 90.0 : angle));
+        }
+        if (fragment.contains("缩小")) {
+            return call("scale_layer", Map.of("factor", 0.8));
+        }
+        if (fragment.contains("放大") || fragment.contains("缩放")) {
+            return call("scale_layer", Map.of("factor", 1.2));
+        }
+        if (fragment.contains("半透明")) {
+            return call("set_layer_opacity", Map.of("opacity", 0.5));
+        }
+        if (fragment.contains("透明度")) {
+            Double value = firstNumber(fragment);
+            double opacity = value == null ? 0.5 : (value > 1 ? value / 100 : value);
+            return call("set_layer_opacity", Map.of("opacity", clamp(opacity, 0, 1)));
+        }
+        if (fragment.contains("隐藏")) {
+            return call("set_layer_visible", Map.of("visible", false));
+        }
+        if (fragment.contains("显示")) {
+            return call("set_layer_visible", Map.of("visible", true));
+        }
+        if (fragment.contains("置顶")) {
+            return call("reorder_layer", Map.of("place", "top"));
+        }
+        if (fragment.contains("置底")) {
+            return call("reorder_layer", Map.of("place", "bottom"));
+        }
+        if (fragment.contains("上移")) {
+            return call("reorder_layer", Map.of("place", "up"));
+        }
+        if (fragment.contains("下移")) {
+            return call("reorder_layer", Map.of("place", "down"));
+        }
+        if (fragment.contains("裁剪")) {
+            Matcher matcher = RATIO.matcher(fragment);
+            String ratio = matcher.find() ? matcher.group(1) + ":" + matcher.group(2) : "1:1";
+            return call("crop_canvas", Map.of("ratio", ratio));
+        }
+        if (fragment.contains("移动")) {
+            return move(fragment);
+        }
+        if (fragment.contains("文字") && fragment.contains("改成")) {
+            String text = fragment.substring(fragment.indexOf("改成") + 2).strip();
+            if (!text.isEmpty()) {
+                return call("set_layer_text", Map.of("text", text));
+            }
+        }
+        return null;
+    }
+
+    private static ToolCall flip(String direction) {
+        return call("flip_layer", Map.of("direction", direction));
+    }
+
+    private static ToolCall move(String fragment) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (fragment.contains("左")) {
+            params.put("dx", -20.0);
+        } else if (fragment.contains("右")) {
+            params.put("dx", 20.0);
+        } else if (fragment.contains("上")) {
+            params.put("dy", -20.0);
+        } else if (fragment.contains("下")) {
+            params.put("dy", 20.0);
+        }
+        return params.isEmpty() ? null : call("move_layer", params);
+    }
+
+    private static ToolCall call(String tool, Map<String, Object> params) {
+        return new ToolCall(tool, params);
+    }
+
+    private static Double firstNumber(String text) {
+        Matcher matcher = NUMBER.matcher(text);
+        return matcher.find() ? Double.valueOf(matcher.group(1)) : null;
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+}

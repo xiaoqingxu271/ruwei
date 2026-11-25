@@ -1,0 +1,55 @@
+package com.lc.aiphotoediting.agent;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class MockPlannerTest {
+
+    private final MockPlanner planner = new MockPlanner();
+
+    @Test
+    void plansHorizontalFlip() {
+        PlanResult result = planner.plan("把画面水平翻转一下", "画布 640×480");
+
+        assertThat(result.calls()).hasSize(1);
+        ToolCall call = result.calls().get(0);
+        assertThat(call.tool()).isEqualTo("flip_layer");
+        assertThat(call.params()).containsEntry("direction", "horizontal");
+    }
+
+    @Test
+    void splitsCompoundInstructionIntoMultipleSteps() {
+        PlanResult result = planner.plan("先水平翻转，再旋转90度", "画布 640×480");
+
+        assertThat(result.calls()).extracting(ToolCall::tool)
+                .containsExactly("flip_layer", "rotate_layer");
+        assertThat(result.calls().get(0).params()).containsEntry("direction", "horizontal");
+        assertThat(result.calls().get(1).params()).containsEntry("rotation", 90.0);
+    }
+
+    @Test
+    void plansCropByRatio() {
+        PlanResult result = planner.plan("裁剪成 4:5", "画布 640×480");
+
+        assertThat(result.calls()).hasSize(1);
+        assertThat(result.calls().get(0).tool()).isEqualTo("crop_canvas");
+        assertThat(result.calls().get(0).params()).containsEntry("ratio", "4:5");
+    }
+
+    @Test
+    void refusesToolThatIsNotAvailableYet() {
+        PlanResult result = planner.plan("把背景换成海滩", "画布 640×480");
+
+        assertThat(result.calls()).isEmpty();
+        assertThat(result.reply()).contains("开发中");
+    }
+
+    @Test
+    void fallsBackOnUnknownInstruction() {
+        PlanResult result = planner.plan("今天天气不错", "画布 640×480");
+
+        assertThat(result.calls()).isEmpty();
+        assertThat(result.reply()).isNotBlank();
+    }
+}

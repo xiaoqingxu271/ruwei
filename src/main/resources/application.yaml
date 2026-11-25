@@ -52,6 +52,13 @@ app:
     secret-key: ${S3_SECRET_KEY:retouch_dev}
     bucket: ${S3_BUCKET:retouch}
     url-ttl-seconds: ${S3_URL_TTL:900}
+  agent:
+    provider: ${AGENT_PROVIDER:mock}
+    openai:
+      base-url: ${AGENT_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      api-key: ${AGENT_API_KEY:}
+      model: ${AGENT_MODEL:qwen-plus}
+      timeout-seconds: ${AGENT_TIMEOUT_SECONDS:60}
   image:
     provider: ${IMAGE_PROVIDER:mock}
     mock:
