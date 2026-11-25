@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: ai-photo-Editing
+  profiles:
+    default: dev
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        type:
+          preferred_uuid_jdbc_type: CHAR
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+server:
+  port: 7302
+
+app:
+  env: ${APP_ENV:development}
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-please-change-in-production}
+    ttl-hours: 24
+  cookie:
+    name: session
+    secure: ${COOKIE_SECURE:false}
+
+springdoc:
+  api-docs:
+    path: /api/openapi.json
+  swagger-ui:
+    path: /api/docs
