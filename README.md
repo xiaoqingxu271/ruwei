@@ -185,6 +185,7 @@ app.image.agnes.api-key=你的 Key
 - 工具请求 `{tool, params}` 先按 `ToolSpec` 的 schema 校验（缺参、类型、枚举、范围均为中文 422），再按 `queued` 同步执行或入队；`layer_id` 缺省时作用于最上层可见图像层，值为 `null` 视同未传
 - 异步工具完成后由执行外壳写回会话：新文档 / 采用图 / 图片墙 / `edit_history` / `revision` 一次提交；只有素材进图片墙时也会留下编辑记录
 - `GET /api/tools` 返回 `name/label/description/schema/queued/session_required/needs_approval`，前端工具栏与 Agent 共用
+- `adjust_image` 用 Java 像素循环实现 11 项调色（亮度、对比度、高光、阴影、色温、色调、饱和度、自然饱和度、锐化、清晰度、晕影），保留 alpha；`remove_background` 用四角平均色 + 容差抠图，结果标记为 `subject`
 - 导出请求 `{asset_ids}` 为空时用 Java2D 合成当前画布（PNG）；否则按顺序打包会话内素材。文件名走 `Content-Disposition`，zip 内含 `manifest.json`（标题、会话、条目尺寸与比例）
 - 会话内指定素材导出时，越权或不在图片墙中的素材返回 422「素材不在该会话中」
 
@@ -241,5 +242,6 @@ app.image.agnes.api-key=你的 Key
 - [x] 对话落库（`agent_runs`）、单步执行、多步确认、取消与重试
 - [x] 编辑器左栏对话与计划卡片联调
 - [x] 工具执行外壳（参数校验、异步入队、会话写回）与 `GET /api/tools`；Agent 异步步骤续跑
+- [x] 十一参调色与四角去背景（异步任务、写回图层、单图采用、Agent 调用）
 
 后续章节（选区、拆层、部署）按教程继续。

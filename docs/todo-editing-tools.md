@@ -84,14 +84,14 @@ ToolInvoke = {run: Run, session: SessionDetail}
 - [x] 测试：`ToolParamValidatorTest`、`ToolControllerTest`、`SessionWritebackTest`、Agent 续跑
 - [x] 提交信息：`feat: 工具执行外壳与元数据`
 
-## M6.2 像素工具：调色与去背景
+## M6.2 像素工具：调色与去背景 ✅
 
-- [ ] `pixels/ImagePixels`：11 参调色、四角抠图、PNG 编码，保留 alpha
-- [ ] `AdjustImageHandler`：读目标层 → 调色 → 新素材 → 写回图层
-- [ ] `RemoveBackgroundHandler`：读目标层 → 四角抠图 → `subject` 素材 → 写回
-- [ ] 注册 `adjust_image / remove_background` 元数据与 MockPlanner 关键词
-- [ ] 测试：每种调色方向、alpha 保持、单图采用、多层只改指定层、Agent 调色续跑
-- [ ] 提交信息：`feat: 调色与去背景工具`
+- [x] `pixels/ImagePixels`：11 参调色、四角抠图、PNG 编码，保留 alpha
+- [x] `AdjustImageHandler`：读目标层 → 调色 → 新素材 → 写回图层
+- [x] `RemoveBackgroundHandler`：读目标层 → 四角抠图 → `subject` 素材 → 写回
+- [x] 注册 `adjust_image / remove_background` 元数据与 MockPlanner 关键词
+- [x] 测试：`ImagePixelsTest`、`PixelToolTest`（入队/写回/采用/参数 422）、Agent 调色续跑
+- [x] 提交信息：`feat: 调色与去背景工具`
 
 ## M6.3 AI 工具：换背景、扩图、超分
 

@@ -8,19 +8,19 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 无模型 Key 时的规则规划器。只规划已注册的 9 个文档工具，
+ * 无模型 Key 时的规则规划器。只规划已注册工具，
  * 未实现的能力明确说明，不生成注定失败的计划。
  */
 public class MockPlanner implements Planner {
 
     private static final String FALLBACK = "没太理解这条指令，换个说法或说得更具体一些。";
     private static final String UNAVAILABLE =
-            "这个能力还在开发中，先试试翻转、旋转、缩放、透明度、显隐、排序或裁剪。";
+            "这个能力还在开发中，先试试翻转、旋转、缩放、透明度、显隐、排序、裁剪、调色或去背景。";
 
     private static final Pattern NUMBER = Pattern.compile("(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern RATIO = Pattern.compile("(\\d{1,2})\\s*:\\s*(\\d{1,2})");
     private static final List<String> FUTURE_WORDS = List.of(
-            "背景", "超分", "扩图", "拆层", "消除", "调色", "营销", "生成", "海报");
+            "背景", "超分", "扩图", "拆层", "消除", "营销", "生成", "海报");
 
     @Override
     public PlanResult plan(String goal, String brief) {
@@ -93,6 +93,13 @@ public class MockPlanner implements Planner {
         if (fragment.contains("移动")) {
             return move(fragment);
         }
+        if (fragment.contains("去背景") || fragment.contains("抠图") || fragment.contains("抠掉")) {
+            return call("remove_background", Map.of());
+        }
+        if (fragment.contains("调色") || fragment.contains("亮度")
+                || fragment.contains("对比度") || fragment.contains("饱和度")) {
+            return adjust(fragment);
+        }
         if (fragment.contains("文字") && fragment.contains("改成")) {
             String text = fragment.substring(fragment.indexOf("改成") + 2).strip();
             if (!text.isEmpty()) {
@@ -104,6 +111,27 @@ public class MockPlanner implements Planner {
 
     private static ToolCall flip(String direction) {
         return call("flip_layer", Map.of("direction", direction));
+    }
+
+    private static ToolCall adjust(String fragment) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (fragment.contains("暗")) {
+            params.put("brightness", -0.2);
+        } else if (fragment.contains("亮") || fragment.contains("提亮")) {
+            params.put("brightness", 0.2);
+        }
+        if (fragment.contains("对比度")) {
+            params.put("contrast", 0.2);
+        }
+        if (fragment.contains("饱和度")) {
+            params.put("saturation", 0.2);
+        }
+        if (params.isEmpty()) {
+            // 只说「调色」时给一个温和的整体提升，避免空操作
+            params.put("brightness", 0.1);
+            params.put("contrast", 0.1);
+        }
+        return call("adjust_image", params);
     }
 
     private static ToolCall move(String fragment) {

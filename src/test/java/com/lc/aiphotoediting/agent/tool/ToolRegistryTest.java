@@ -12,11 +12,20 @@ class ToolRegistryTest {
     private final ToolRegistry registry = new ToolRegistry();
 
     @Test
-    void registersNineDocumentTools() {
+    void registersDocumentAndPixelTools() {
         assertThat(registry.all()).extracting(ToolSpec::name).containsExactlyInAnyOrder(
                 "move_layer", "scale_layer", "rotate_layer", "flip_layer",
                 "set_layer_opacity", "set_layer_visible", "set_layer_text",
-                "reorder_layer", "crop_canvas");
+                "reorder_layer", "crop_canvas", "adjust_image", "remove_background");
+    }
+
+    @Test
+    void marksPixelToolsAsQueuedAndSessionBound() {
+        assertThat(registry.specOf("adjust_image").queued()).isTrue();
+        assertThat(registry.specOf("adjust_image").sessionRequired()).isTrue();
+        assertThat(registry.specOf("adjust_image").needsApproval()).isFalse();
+        assertThat(registry.specOf("remove_background").queued()).isTrue();
+        assertThat(registry.specOf("flip_layer").queued()).isFalse();
     }
 
     @Test

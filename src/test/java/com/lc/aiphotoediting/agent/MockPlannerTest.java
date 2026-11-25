@@ -38,6 +38,24 @@ class MockPlannerTest {
     }
 
     @Test
+    void plansAdjustFromColorWords() {
+        PlanResult result = planner.plan("调色亮一点并提高对比度", "画布 640×480");
+
+        assertThat(result.calls()).extracting(ToolCall::tool).containsExactly("adjust_image");
+        assertThat(result.calls().get(0).params())
+                .containsEntry("brightness", 0.2)
+                .containsEntry("contrast", 0.2);
+    }
+
+    @Test
+    void plansRemoveBackground() {
+        PlanResult result = planner.plan("把这张图去背景", "画布 640×480");
+
+        assertThat(result.calls()).hasSize(1);
+        assertThat(result.calls().get(0).tool()).isEqualTo("remove_background");
+    }
+
+    @Test
     void refusesToolThatIsNotAvailableYet() {
         PlanResult result = planner.plan("把背景换成海滩", "画布 640×480");
 

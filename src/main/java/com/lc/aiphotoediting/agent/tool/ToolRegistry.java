@@ -26,7 +26,9 @@ public class ToolRegistry {
                 reorder(),
                 scale(),
                 rotate(),
-                move())) {
+                move(),
+                adjust(),
+                removeBackground())) {
             registered.put(spec.name(), spec);
         }
         this.specs = Map.copyOf(registered);
@@ -181,6 +183,40 @@ public class ToolRegistry {
                 "移动指定图层。x/y 为绝对坐标，dx/dy 为相对像素位移。默认最上层图像。",
                 object(properties, List.of()),
                 null, null, null);
+    }
+
+    private static ToolSpec adjust() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("layer_id", string(LAYER_DESCRIPTION));
+        properties.put("brightness", number("亮度，-1 到 1", -1.0, 1.0));
+        properties.put("contrast", number("对比度，-1 到 1", -1.0, 1.0));
+        properties.put("highlights", number("高光，-1 到 1", -1.0, 1.0));
+        properties.put("shadows", number("阴影，-1 到 1", -1.0, 1.0));
+        properties.put("temperature", number("色温，-1 到 1，正值偏暖", -1.0, 1.0));
+        properties.put("tint", number("色调，-1 到 1，正值偏洋红", -1.0, 1.0));
+        properties.put("saturation", number("饱和度，-1 到 1", -1.0, 1.0));
+        properties.put("vibrance", number("自然饱和度，-1 到 1", -1.0, 1.0));
+        properties.put("sharpness", number("锐化，-1 到 1", -1.0, 1.0));
+        properties.put("clarity", number("清晰度，-1 到 1", -1.0, 1.0));
+        properties.put("vignette", number("晕影，0 到 1", 0.0, 1.0));
+        return new ToolSpec(
+                "adjust_image",
+                "调色",
+                "调整指定图层的亮度、对比度、高光、阴影、色温、色调、饱和度、自然饱和度、"
+                        + "锐化、清晰度和晕影。默认最上层图像，参数取值 -1 到 1，晕影为 0 到 1。",
+                object(properties, List.of()),
+                null, null, null, true, true, false);
+    }
+
+    private static ToolSpec removeBackground() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("layer_id", string(LAYER_DESCRIPTION));
+        return new ToolSpec(
+                "remove_background",
+                "去背景",
+                "识别指定图层的主体并去掉背景，默认最上层图像。不要用它来换背景或生成新画面。",
+                object(properties, List.of()),
+                null, null, null, true, true, false);
     }
 
     private static Map<String, Object> object(Map<String, Object> properties,

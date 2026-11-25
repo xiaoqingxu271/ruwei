@@ -126,6 +126,53 @@ class AgentConversationTest {
     }
 
     @Test
+    void runsQueuedAgentStepAndCompletesPlan() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String original = JsonPath.read(mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andReturn().getResponse().getContentAsString(), "$.current_asset_id");
+
+        String body = send(session, sessionId, "调色亮一点")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("running"))
+                .andExpect(jsonPath("$.steps", hasSize(1)))
+                .andExpect(jsonPath("$.steps[0].tool").value("adjust_image"))
+                .andExpect(jsonPath("$.steps[0].status").value("queued"))
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(
+                (String) JsonPath.read(body, "$.steps[0].run_id")).isNotBlank();
+
+        awaitTurnSettled(session, sessionId);
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(jsonPath("$[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"));
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.assets", hasSize(2)))
+                .andExpect(jsonPath("$.current_asset_id")
+                        .value(org.hamcrest.Matchers.not(original)));
+    }
+
+    private void awaitTurnSettled(Cookie session, String sessionId) throws Exception {
+        long deadline = System.currentTimeMillis() + 15_000;
+        while (System.currentTimeMillis() < deadline) {
+            String body = mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            String turnStatus = JsonPath.read(body, "$[0].status");
+            if ("succeeded".equals(turnStatus) || "failed".equals(turnStatus)
+                    || "canceled".equals(turnStatus)) {
+                return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Agent 对话未在 15 秒内完成");
+    }
+
+    @Test
     void continuesPlanAfterAsyncStepCompletes() throws Exception {
         Cookie session = register();
         String sessionId = newSession(session);

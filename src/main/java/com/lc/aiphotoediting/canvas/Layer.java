@@ -30,6 +30,11 @@ public record Layer(
         locked = locked != null && locked;
     }
 
+    public Layer withAsset(UUID value) {
+        return new Layer(id, kind, name, width, height, value, transform,
+                opacity, visible, locked, sourceHash, text, fontSize, fill);
+    }
+
     public Layer withTransform(Transform value) {
         return new Layer(id, kind, name, width, height, assetId, value,
                 opacity, visible, locked, sourceHash, text, fontSize, fill);
