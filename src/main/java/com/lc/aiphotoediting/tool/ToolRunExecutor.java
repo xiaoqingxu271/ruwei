@@ -1,9 +1,11 @@
 package com.lc.aiphotoediting.tool;
 
+import com.lc.aiphotoediting.agent.AgentService;
 import com.lc.aiphotoediting.provider.ProviderException;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
+import com.lc.aiphotoediting.session.SessionRunRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -26,11 +28,17 @@ public class ToolRunExecutor {
 
     private final ToolRunService runs;
     private final StringRedisTemplate redis;
+    private final SessionRunRecorder recorder;
+    private final AgentService agent;
     private final Map<String, ToolHandler> handlers = new LinkedHashMap<>();
 
-    public ToolRunExecutor(ToolRunService runs, StringRedisTemplate redis, List<ToolHandler> handlers) {
+    public ToolRunExecutor(ToolRunService runs, StringRedisTemplate redis,
+                           SessionRunRecorder recorder, AgentService agent,
+                           List<ToolHandler> handlers) {
         this.runs = runs;
         this.redis = redis;
+        this.recorder = recorder;
+        this.agent = agent;
         for (ToolHandler handler : handlers) {
             this.handlers.put(handler.tool(), handler);
         }
@@ -67,6 +75,8 @@ public class ToolRunExecutor {
             }
 
             Map<String, Object> result = handler.execute(run);
+            // 先写回会话再标记成功：SSE 终态到达时前端能读到新画布
+            recorder.record(run, result);
             runs.succeed(runId, result);
         } catch (ProviderException | ToolException exception) {
             log.warn("工具执行失败 run={} tool={}", runId, run.getTool(), exception);
@@ -79,6 +89,19 @@ public class ToolRunExecutor {
             failQuietly(runId, started, "执行失败，请重试");
         } finally {
             unlock(lockKey);
+        }
+
+        continuePlanQuietly(runId);
+    }
+
+    /**
+     * Agent 计划里的异步步骤完成后继续后续步骤。续跑失败不影响任务本身的终态。
+     */
+    private void continuePlanQuietly(UUID runId) {
+        try {
+            agent.continuePlan(runId);
+        } catch (RuntimeException exception) {
+            log.warn("继续 Agent 计划失败 run={}", runId, exception);
         }
     }
 

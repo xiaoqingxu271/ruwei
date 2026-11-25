@@ -16,12 +16,24 @@ public record ToolSpec(
         Map<String, Object> schema,
         Set<String> agentHidden,
         String variantParam,
-        Map<String, String> variants
+        Map<String, String> variants,
+        boolean queued,
+        boolean sessionRequired,
+        boolean needsApproval
 ) {
 
     public ToolSpec {
         agentHidden = agentHidden == null ? Set.of() : Set.copyOf(agentHidden);
         variants = variants == null ? Map.of() : Map.copyOf(variants);
+    }
+
+    /**
+     * 第 4 章的同步文档工具：需要会话、立即执行、不消耗模型额度。
+     */
+    public ToolSpec(String name, String label, String description, Map<String, Object> schema,
+                    Set<String> agentHidden, String variantParam, Map<String, String> variants) {
+        this(name, label, description, schema, agentHidden, variantParam, variants,
+                false, true, false);
     }
 
     /**

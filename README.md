@@ -166,7 +166,7 @@ app.image.agnes.api-key=你的 Key
 | GET | `/api/sessions/{id}` | 会话详情：文档、图片墙、上一版文档、撤销/重做可用性 | 200 / 404 |
 | PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 |
 | GET | `/api/sessions/{id}/history` | 最近 20 条编辑记录（倒序） | 200 / 404 |
-| POST | `/api/sessions/{id}/tools` | 画布工具（移动、缩放、旋转、翻转、透明度、显隐、文字、排序、裁剪） | 202 / 404 / 422 |
+| POST | `/api/sessions/{id}/tools` | 工具调用：文档工具同步生效，像素/生成工具入队 | 202 / 404 / 422 |
 | POST | `/api/sessions/{id}/undo` | 撤销到上一步的 `before` 快照 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/redo` | 重做到下一步的 `result` 快照 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/exports` | 导出 zip：当前画布合成图或指定素材 + `manifest.json` | 200 / 404 / 422 |
@@ -182,7 +182,9 @@ app.image.agnes.api-key=你的 Key
 - 切换当前图会恢复该图上次的画布；如果画布被裁剪过或从未出现过，则按素材原生尺寸重建
 - 每次可撤销编辑写一条 `edit_history`（`params.before` / `result`），只保留最近 20 条；`revision` 随编辑递增，撤销/重做恢复快照里的 revision
 - 撤销/重做不可用时返回 409「没有可撤销/重做的操作」；新编辑会删除 `seq > history_seq` 的重做分支
-- 工具请求 `{tool, params}` 同步修改文档并写入历史；`layer_id` 缺省时作用于最上层可见图像层，值为 `null` 视同未传
+- 工具请求 `{tool, params}` 先按 `ToolSpec` 的 schema 校验（缺参、类型、枚举、范围均为中文 422），再按 `queued` 同步执行或入队；`layer_id` 缺省时作用于最上层可见图像层，值为 `null` 视同未传
+- 异步工具完成后由执行外壳写回会话：新文档 / 采用图 / 图片墙 / `edit_history` / `revision` 一次提交；只有素材进图片墙时也会留下编辑记录
+- `GET /api/tools` 返回 `name/label/description/schema/queued/session_required/needs_approval`，前端工具栏与 Agent 共用
 - 导出请求 `{asset_ids}` 为空时用 Java2D 合成当前画布（PNG）；否则按顺序打包会话内素材。文件名走 `Content-Disposition`，zip 内含 `manifest.json`（标题、会话、条目尺寸与比例）
 - 会话内指定素材导出时，越权或不在图片墙中的素材返回 422「素材不在该会话中」
 
@@ -191,6 +193,7 @@ app.image.agnes.api-key=你的 Key
 - 规划器通过 `app.agent.provider` 选择：默认 `mock`（关键词规则，无需 Key）；`openai` 走 OpenAI 兼容的 `/chat/completions`（默认 DashScope 兼容模式），未配置 Key 时自动回退 Mock
 - 工具签名来自 `ToolRegistry`：服务端校验与模型函数调用共用同一份 JSON Schema，`scale_layer` 的界面专用 `x/y` 对模型隐藏
 - 单步计划立即执行；多步计划先落为 `queued`，用户确认后按顺序执行，每步创建 `tool_runs` 并写 `edit_history`
+- 异步步骤提交后本轮停在 `running`，任务终态由 `ToolRunExecutor` 回调 `continuePlan` 回填步骤并继续后续步骤
 - 步骤状态随执行实时写回 `agent_runs.plan`，刷新后按落库状态恢复；失败的步骤返回可读错误，可重试
 - 规划模型不可用、返回未知工具或非法参数时不会污染会话：本轮落为 `failed` 或直接给出中文说明
 
@@ -237,5 +240,6 @@ app.image.agnes.api-key=你的 Key
 - [x] Agent 工具注册表、画布摘要与 Mock/OpenAI 兼容规划器
 - [x] 对话落库（`agent_runs`）、单步执行、多步确认、取消与重试
 - [x] 编辑器左栏对话与计划卡片联调
+- [x] 工具执行外壳（参数校验、异步入队、会话写回）与 `GET /api/tools`；Agent 异步步骤续跑
 
 后续章节（选区、拆层、部署）按教程继续。

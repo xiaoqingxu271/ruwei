@@ -396,6 +396,31 @@ class SessionControllerTest {
     }
 
     @Test
+    void rejectsParamsBySchemaBeforeCreatingRun() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(640, 480));
+        String sessionId = createSession(session, assetId);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tool\":\"flip_layer\",\"params\":{}}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("缺少参数：方向"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tool\":\"flip_layer\",\"params\":{\"direction\":\"diagonal\"}}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("参数「方向」只能取 horizontal、vertical"));
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.can_undo").value(false));
+    }
+
+    @Test
     void rejectsUnknownToolAndInvalidParams() throws Exception {
         Cookie session = register();
         String assetId = upload(session, png(640, 480));

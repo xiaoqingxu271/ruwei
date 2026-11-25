@@ -1,6 +1,8 @@
 package com.lc.aiphotoediting.agent;
 
 import com.jayway.jsonpath.JsonPath;
+import com.lc.aiphotoediting.security.JwtService;
+import com.lc.aiphotoediting.session.SessionToolService;
 import com.lc.aiphotoediting.storage.StorageService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Assumptions;
@@ -42,6 +44,18 @@ class AgentConversationTest {
 
     @Autowired
     private StringRedisTemplate redis;
+
+    @Autowired
+    private AgentTurnRepository turns;
+
+    @Autowired
+    private SessionToolService sessionTools;
+
+    @Autowired
+    private AgentService agent;
+
+    @Autowired
+    private JwtService jwt;
 
     @BeforeEach
     void requireInfrastructure() {
@@ -105,6 +119,44 @@ class AgentConversationTest {
                 .andExpect(jsonPath("$.status").value("succeeded"))
                 .andExpect(jsonPath("$.steps[0].status").value("succeeded"))
                 .andExpect(jsonPath("$.steps[1].status").value("succeeded"));
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(-1.0))
+                .andExpect(jsonPath("$.document.layers[0].transform.rotation").value(90.0));
+    }
+
+    @Test
+    void continuesPlanAfterAsyncStepCompletes() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String turnBody = send(session, sessionId, "先水平翻转，再旋转90度")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turnBody, "$.id");
+
+        // 模拟异步步骤完成：先真正执行第一步，再把 run_id 回填成 running 计划
+        var output = sessionTools.invoke(userId(session), UUID.fromString(sessionId),
+                new com.lc.aiphotoediting.session.dto.ToolInvokeIn(
+                        "flip_layer", java.util.Map.of("direction", "horizontal")));
+        String runId = output.run().id().toString();
+
+        AgentTurn turn = turns.findById(UUID.fromString(turnId)).orElseThrow();
+        java.util.List<java.util.Map<String, Object>> plan =
+                com.lc.aiphotoediting.agent.AgentPlan.copy(turn.getPlan());
+        plan.get(0).put("run_id", runId);
+        plan.get(0).put("status", "running");
+        turn.setPlan(plan);
+        turn.setStatus(com.lc.aiphotoediting.run.RunStatus.running);
+        turns.save(turn);
+
+        agent.continuePlan(UUID.fromString(runId));
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].run_id").value(runId))
+                .andExpect(jsonPath("$[0].steps[1].status").value("succeeded"));
 
         mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
                 .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(-1.0))
@@ -237,6 +289,10 @@ class AgentConversationTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(uploaded.getResponse().getContentAsString(), "$.id");
+    }
+
+    private UUID userId(Cookie session) {
+        return jwt.read(session.getValue()).orElseThrow();
     }
 
     private Cookie register() throws Exception {

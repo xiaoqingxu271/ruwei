@@ -4,6 +4,7 @@ import com.lc.aiphotoediting.agent.CannotCancelTurnException;
 import com.lc.aiphotoediting.agent.CannotConfirmTurnException;
 import com.lc.aiphotoediting.agent.CannotRetryTurnException;
 import com.lc.aiphotoediting.agent.TurnNotFoundException;
+import com.lc.aiphotoediting.agent.tool.UnknownToolException;
 import com.lc.aiphotoediting.asset.AssetNotFoundException;
 import com.lc.aiphotoediting.asset.FileTooLargeException;
 import com.lc.aiphotoediting.asset.ImageRejectedException;
@@ -16,8 +17,8 @@ import com.lc.aiphotoediting.session.CannotRedoException;
 import com.lc.aiphotoediting.session.CannotUndoException;
 import com.lc.aiphotoediting.session.ExportRejectedException;
 import com.lc.aiphotoediting.session.SessionNotFoundException;
-import com.lc.aiphotoediting.session.UnknownToolException;
 import com.lc.aiphotoediting.storage.StorageException;
+import com.lc.aiphotoediting.tool.ToolParamException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -129,6 +130,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CanvasToolException.class)
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
     public ErrorResponse canvasToolRejected(CanvasToolException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(ToolParamException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ErrorResponse toolParamRejected(ToolParamException exception) {
         return new ErrorResponse(exception.getMessage());
     }
 

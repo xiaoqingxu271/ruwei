@@ -10,5 +10,7 @@ public interface AgentTurnRepository extends JpaRepository<AgentTurn, UUID> {
 
     List<AgentTurn> findBySessionIdOrderByCreatedAtAsc(UUID sessionId);
 
+    List<AgentTurn> findBySessionIdOrderByCreatedAtDesc(UUID sessionId);
+
     Optional<AgentTurn> findByIdAndSessionIdAndUserId(UUID id, UUID sessionId, UUID userId);
 }

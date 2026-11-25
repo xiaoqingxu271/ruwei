@@ -1,9 +1,14 @@
 package com.lc.aiphotoediting.session;
 
+import com.lc.aiphotoediting.agent.tool.ToolRegistry;
+import com.lc.aiphotoediting.agent.tool.UnknownToolException;
+import com.lc.aiphotoediting.agent.tool.ToolSpec;
 import com.lc.aiphotoediting.canvas.CanvasEdits;
 import com.lc.aiphotoediting.canvas.CanvasToolException;
 import com.lc.aiphotoediting.canvas.CropRect;
 import com.lc.aiphotoediting.canvas.LayerDocument;
+import com.lc.aiphotoediting.queue.QueueException;
+import com.lc.aiphotoediting.queue.RunQueue;
 import com.lc.aiphotoediting.ratio.Ratio;
 import com.lc.aiphotoediting.run.RunOutputService;
 import com.lc.aiphotoediting.run.ToolRun;
@@ -11,8 +16,10 @@ import com.lc.aiphotoediting.run.ToolRunService;
 import com.lc.aiphotoediting.session.dto.SessionDetailOut;
 import com.lc.aiphotoediting.session.dto.ToolInvokeIn;
 import com.lc.aiphotoediting.session.dto.ToolInvokeOut;
+import com.lc.aiphotoediting.tool.ToolParamValidator;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -39,20 +46,35 @@ public class SessionToolService {
     private final SessionService sessions;
     private final ToolRunService runs;
     private final RunOutputService outputs;
+    private final ToolRegistry registry;
+    private final RunQueue queue;
+    private final TransactionTemplate transactions;
 
     public SessionToolService(SessionService sessions, ToolRunService runs,
-                              RunOutputService outputs) {
+                              RunOutputService outputs, ToolRegistry registry,
+                              RunQueue queue, PlatformTransactionManager txManager) {
         this.sessions = sessions;
         this.runs = runs;
         this.outputs = outputs;
+        this.registry = registry;
+        this.queue = queue;
+        this.transactions = new TransactionTemplate(txManager);
     }
 
-    @Transactional
     public ToolInvokeOut invoke(UUID userId, UUID sessionId, ToolInvokeIn input) {
+        ToolSpec spec = registry.specOf(input.tool());
+        ToolParamValidator.validate(spec, input.params());
+        if (spec.queued()) {
+            // 先提交任务再入队，避免 worker 先于事务提交读到不存在的 run
+            return submit(userId, sessionId, input);
+        }
         if (!DOCUMENT_TOOLS.contains(input.tool())) {
             throw new UnknownToolException(input.tool());
         }
+        return transactions.execute(status -> invokeSync(userId, sessionId, input));
+    }
 
+    private ToolInvokeOut invokeSync(UUID userId, UUID sessionId, ToolInvokeIn input) {
         LayerDocument current = sessions.document(userId, sessionId);
         LayerDocument next = apply(input.tool(), current, input.params());
 
@@ -62,6 +84,21 @@ public class SessionToolService {
                 userId, sessionId, input.tool(), input.params(), next);
         ToolRun done = runs.succeed(run.getId(), Map.of());
         return new ToolInvokeOut(outputs.output(done), detail);
+    }
+
+    /**
+     * 异步工具只落任务并入队，会话在 {@link SessionRunRecorder} 里写回。
+     */
+    private ToolInvokeOut submit(UUID userId, UUID sessionId, ToolInvokeIn input) {
+        SessionDetailOut current = sessions.detail(userId, sessionId);
+        ToolRun run = runs.create(userId, sessionId, input.tool(), input.params());
+        try {
+            queue.enqueue(run.getId());
+        } catch (QueueException exception) {
+            runs.cancel(run.getId());
+            throw exception;
+        }
+        return new ToolInvokeOut(outputs.output(run), current);
     }
 
     private static LayerDocument apply(String tool, LayerDocument document,

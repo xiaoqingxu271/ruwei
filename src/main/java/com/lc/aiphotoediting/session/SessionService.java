@@ -109,8 +109,28 @@ public class SessionService {
     public SessionDetailOut applyToolDocument(UUID userId, UUID sessionId, String action,
                                              Map<String, Object> params, LayerDocument document) {
         EditSession session = requireSession(sessionId, userId);
-        applyEdit(session, action, document, session.getCurrentAssetId(), params, Map.of(), true);
+        applyEdit(session, action, document, session.getCurrentAssetId(), params, Map.of(),
+                true, List.of());
         return detail(sessions.save(session));
+    }
+
+    /**
+     * 异步工具完成后写回：可带新文档、采用图与产出素材。
+     * 只有素材进图片墙时也算一次编辑，保留历史与 revision，用户能在记录里找到。
+     */
+    @Transactional
+    public void applyRunResult(UUID userId, UUID sessionId, String action,
+                               Map<String, Object> params, Map<String, Object> result) {
+        EditSession session = requireSession(sessionId, userId);
+        LayerDocument document = documentOf(result);
+        List<Asset> produced = producedAssets(userId, result);
+        UUID adoptId = adoptAssetId(result);
+        List<Asset> extra = new ArrayList<>(produced);
+        if (adoptId != null && extra.stream().noneMatch(asset -> asset.getId().equals(adoptId))) {
+            assets.findForUser(adoptId, userId).ifPresent(extra::add);
+        }
+        applyEdit(session, action, document, adoptId, params, result, true, extra);
+        sessions.save(session);
     }
 
     @Transactional(readOnly = true)
@@ -197,7 +217,8 @@ public class SessionService {
             if (!croppedBase(current, asset)) {
                 return;
             }
-            applyEdit(session, "switch_current", current, asset.getId(), Map.of(), Map.of(), true);
+            applyEdit(session, "switch_current", current, asset.getId(), Map.of(), Map.of(),
+                    true, List.of());
             return;
         }
 
@@ -205,40 +226,115 @@ public class SessionService {
         if (target == null || croppedBase(target, asset)) {
             target = DocumentFactory.of(asset);
         }
-        applyEdit(session, "switch_current", target, asset.getId(), Map.of(), Map.of(), true);
+        applyEdit(session, "switch_current", target, asset.getId(), Map.of(), Map.of(),
+                true, List.of());
     }
 
     /**
      * 一次可撤销编辑：截断重做分支、写 before/result 快照、限制历史条数。
+     * currentAssetId 为 null 表示保持当前图；只有图片墙变化时也写历史。
      */
     private void applyEdit(EditSession session, String action, LayerDocument document,
                            UUID currentAssetId, Map<String, Object> extraParams,
-                           Map<String, Object> result, boolean bumpRevision) {
+                           Map<String, Object> result, boolean bumpRevision,
+                           List<Asset> extraAssets) {
         Map<String, Object> before = snapshot(session);
-        Map<String, Object> nextDocument = toJson(document);
-        boolean currentChanged = !currentAssetId.equals(session.getCurrentAssetId());
-        if (!currentChanged && nextDocument.equals(session.getDocument())) {
+        UUID nextCurrent = currentAssetId == null
+                ? session.getCurrentAssetId()
+                : currentAssetId;
+
+        LayerDocument target = document;
+        if (!nextCurrent.equals(session.getCurrentAssetId()) && target == null) {
+            // 采用新图但没有显式文档时，按该图重建画布
+            target = assets.findForUser(nextCurrent, session.getUserId())
+                    .map(DocumentFactory::of)
+                    .orElse(null);
+        }
+        Map<String, Object> nextDocument = target == null
+                ? session.getDocument()
+                : toJson(target);
+
+        boolean currentChanged = !nextCurrent.equals(session.getCurrentAssetId());
+        boolean documentChanged = !nextDocument.equals(session.getDocument());
+        int attached = attach(session, extraAssets);
+        if (!currentChanged && !documentChanged && attached == 0) {
             return;
         }
+
         int nextRevision = bumpRevision ? session.getRevision() + 1 : session.getRevision();
 
         histories.deleteBySessionIdAndSeqGreaterThan(session.getId(), session.getHistorySeq());
         histories.flush();
 
-        session.applyState(nextDocument, currentAssetId, nextRevision);
+        session.applyState(nextDocument, nextCurrent, nextRevision);
         int seq = session.getHistorySeq() + 1;
 
         Map<String, Object> params = new LinkedHashMap<>(extraParams);
         params.put("before", before);
         Map<String, Object> storedResult = new LinkedHashMap<>(result);
         storedResult.put("document", nextDocument);
-        storedResult.put("current_asset_id", currentAssetId.toString());
+        storedResult.put("current_asset_id", nextCurrent.toString());
         storedResult.put("revision", nextRevision);
 
         histories.save(new EditHistory(
                 UUID.randomUUID(), session.getId(), seq, action, params, storedResult));
         histories.deleteBySessionIdAndSeqLessThanEqual(session.getId(), seq - HISTORY_LIMIT);
         session.setHistorySeq(seq);
+    }
+
+    private int attach(EditSession session, List<Asset> extraAssets) {
+        if (extraAssets == null || extraAssets.isEmpty()) {
+            return 0;
+        }
+        int position = (int) sessionAssets.countBySessionId(session.getId());
+        int attached = 0;
+        for (Asset asset : extraAssets) {
+            if (asset == null
+                    || sessionAssets.findBySessionIdAndAssetId(session.getId(), asset.getId())
+                    .isPresent()) {
+                continue;
+            }
+            sessionAssets.save(new SessionAsset(
+                    UUID.randomUUID(), session.getId(), asset.getId(), position++));
+            attached++;
+        }
+        return attached;
+    }
+
+    private LayerDocument documentOf(Map<String, Object> result) {
+        Object raw = result == null ? null : result.get("document");
+        return raw instanceof Map<?, ?>
+                ? objectMapper.convertValue(raw, LayerDocument.class)
+                : null;
+    }
+
+    private List<Asset> producedAssets(UUID userId, Map<String, Object> result) {
+        Object raw = result == null ? null : result.get("asset_ids");
+        if (!(raw instanceof List<?> ids)) {
+            return List.of();
+        }
+        List<Asset> produced = new ArrayList<>(ids.size());
+        for (Object item : ids) {
+            try {
+                assets.findForUser(UUID.fromString(item.toString()), userId)
+                        .ifPresent(produced::add);
+            } catch (IllegalArgumentException exception) {
+                // 结果里的脏 id 不应让整次写回失败
+            }
+        }
+        return produced;
+    }
+
+    private static UUID adoptAssetId(Map<String, Object> result) {
+        Object raw = result == null ? null : result.get("adopt_asset_id");
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw.toString());
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     private Map<String, Object> snapshot(EditSession session) {

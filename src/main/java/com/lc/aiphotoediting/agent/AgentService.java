@@ -7,12 +7,15 @@ import com.lc.aiphotoediting.agent.tool.ToolRegistry;
 import com.lc.aiphotoediting.agent.tool.UnknownToolException;
 import com.lc.aiphotoediting.canvas.CanvasToolException;
 import com.lc.aiphotoediting.run.RunStatus;
+import com.lc.aiphotoediting.run.ToolRun;
+import com.lc.aiphotoediting.run.ToolRunService;
 import com.lc.aiphotoediting.run.dto.RunOut;
 import com.lc.aiphotoediting.session.SessionService;
 import com.lc.aiphotoediting.session.SessionToolService;
 import com.lc.aiphotoediting.session.dto.SessionDetailOut;
 import com.lc.aiphotoediting.session.dto.ToolInvokeIn;
 import com.lc.aiphotoediting.session.dto.ToolInvokeOut;
+import com.lc.aiphotoediting.tool.ToolParamException;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -31,14 +34,17 @@ public class AgentService {
     private final SessionService sessions;
     private final SessionToolService tools;
     private final AgentTurnRepository turns;
+    private final ToolRunService runs;
     private final ToolRegistry registry;
     private final Planner planner;
 
     public AgentService(SessionService sessions, SessionToolService tools,
-                        AgentTurnRepository turns, ToolRegistry registry, Planner planner) {
+                        AgentTurnRepository turns, ToolRunService runs,
+                        ToolRegistry registry, Planner planner) {
         this.sessions = sessions;
         this.tools = tools;
         this.turns = turns;
+        this.runs = runs;
         this.registry = registry;
         this.planner = planner;
     }
@@ -145,6 +151,53 @@ public class AgentService {
         return execute(turn, userId);
     }
 
+    /**
+     * 异步步骤完成后由执行外壳回调：回填这一步的结果，再继续后续步骤。
+     */
+    public void continuePlan(UUID runId) {
+        ToolRun run = runs.load(runId);
+        if (run.getSessionId() == null || !run.getStatus().isTerminal()) {
+            return;
+        }
+        for (AgentTurn turn : turns.findBySessionIdOrderByCreatedAtDesc(run.getSessionId())) {
+            List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
+            Map<String, Object> step = stepOf(plan, runId);
+            if (step == null) {
+                continue;
+            }
+            if (turn.getStatus() != RunStatus.running) {
+                return;
+            }
+
+            if (run.getStatus() == RunStatus.succeeded) {
+                step.put("status", AgentPlan.SUCCEEDED);
+                turn.setPlan(plan);
+                turn.setError(null);
+                execute(turns.save(turn), run.getUserId());
+            } else {
+                step.put("status", AgentPlan.FAILED);
+                turn.setPlan(plan);
+                turn.setStatus(RunStatus.failed);
+                turn.setError(run.getError() == null || run.getError().isBlank()
+                        ? "步骤未完成"
+                        : run.getError());
+                turns.save(turn);
+            }
+            return;
+        }
+    }
+
+    private static Map<String, Object> stepOf(List<Map<String, Object>> plan, UUID runId) {
+        String expected = runId.toString();
+        for (Map<String, Object> step : plan) {
+            Object value = step.get("run_id");
+            if (value != null && expected.equals(value.toString())) {
+                return step;
+            }
+        }
+        return null;
+    }
+
     private TurnOut execute(AgentTurn turn, UUID userId) {
         List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
         String failure = null;
@@ -171,12 +224,18 @@ public class AgentService {
                 RunOut run = output.run();
                 step.put("run_id", run.id().toString());
                 step.put("status", run.status());
+                if (RunStatus.queued.name().equals(run.status())) {
+                    // 异步步骤已提交；任务终态后由 continuePlan 继续后续步骤
+                    turn.setPlan(plan);
+                    turn.setStatus(RunStatus.running);
+                    return save(turn);
+                }
                 if (!RunStatus.succeeded.name().equals(run.status())) {
                     failure = run.error() == null || run.error().isBlank()
                             ? "步骤未完成"
                             : run.error();
                 }
-            } catch (CanvasToolException | UnknownToolException exception) {
+            } catch (CanvasToolException | ToolParamException | UnknownToolException exception) {
                 step.put("status", AgentPlan.FAILED);
                 failure = exception.getMessage();
             } catch (RuntimeException exception) {
