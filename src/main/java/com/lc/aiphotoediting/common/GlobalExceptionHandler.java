@@ -7,6 +7,7 @@ import com.lc.aiphotoediting.auth.InvalidCredentialsException;
 import com.lc.aiphotoediting.auth.UsernameTakenException;
 import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.run.RunNotFoundException;
+import com.lc.aiphotoediting.session.SessionNotFoundException;
 import com.lc.aiphotoediting.storage.StorageException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -101,6 +102,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RunNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public ErrorResponse runNotFound(RunNotFoundException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(SessionNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse sessionNotFound(SessionNotFoundException exception) {
         return new ErrorResponse(exception.getMessage());
     }
 

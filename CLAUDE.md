@@ -43,6 +43,13 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 模型只接受固定比例；4:5 请求最近的 3:4，返回后由 `ImageOps.normalize` 等比覆盖并居中裁切成交付尺寸。
 - 测试 profile 强制 `provider: mock`，测试不得请求外部模型。
 
+### 画布与会话
+
+- `LayerDocument / Layer / Transform` 是画布的唯一事实来源，JSON 字段名必须与前端契约一致（snake_case）；反序列化缺省值在 record 紧凑构造器里兜底。
+- `edit_sessions.document` 以 `Map<String,Object>` + `ObjectMapper` 整份读写，避免 Hibernate 自带 mapper 绕开全局命名策略。
+- 图片墙显式写 `position`，当前图固定在最前；不要依赖插入顺序。
+- `revision` 在任何画布/当前图变化时递增；历史表 `edit_history` 用 `seq` 唯一，撤销/重做按 `before/result` 快照恢复。
+
 ### 队列与进度推送
 
 - 本地 Redis 5.0，启动与排查见 `docs/redis-setup.md`；Redis 未启动时应用仍可启动，但生成任务会返回 503。

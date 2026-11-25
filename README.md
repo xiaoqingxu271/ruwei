@@ -157,6 +157,21 @@ app.image.agnes.api-key=你的 Key
 - 进度事件发到 Redis 频道 `run:{id}`，SSE 每 15 秒发送一次心跳注释，单个连接最长 10 分钟
 - Mock 模式下不需要任何外部 Key：提交提示词后四宫格会依次出现候选图
 
+## 会话与画布
+
+| 方法 | 路径 | 说明 | 成功状态 |
+| --- | --- | --- | --- |
+| POST | `/api/sessions` | 新建会话，可同时带入图片墙 | 201 |
+| GET | `/api/sessions` | 当前用户的会话列表（按更新时间倒序） | 200 |
+| GET | `/api/sessions/{id}` | 会话详情：文档、图片墙、上一版文档、撤销/重做可用性 | 200 / 404 |
+| PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 |
+
+- 创建请求：`current_asset_id`（必填，自己的素材）、`asset_ids`（可选，图片墙顺序）、`title`（默认「未命名会话」）
+- 文档结构：`{width, height, layers}`；图层字段 `id/kind/name/width/height/asset_id/transform/opacity/visible/locked/source_hash/text/font_size/fill`
+- 新建会话时由素材生成一张锁定的底图图层；图片墙按显式 `position` 排序，当前图固定在最前
+- 文档以 JSON 存在 `edit_sessions.document`；`revision` 在切换当前图时递增
+- 历史表 `edit_history` 已建，撤销/重做与 revision 细化在 M4.2 接入
+
 ## 测试
 
 ```bash
@@ -192,5 +207,7 @@ app.image.agnes.api-key=你的 Key
 - [x] Mock 模式下创作页 → 进度 → 四宫格候选图全链路
 - [x] Agnes 真实图像模型接入（文生图 / 图生图、比例映射、交付尺寸归一化）
 - [x] 图生图与放大接口（异步任务、产物入库、真实 Agnes 图生图验证）
+- [x] 画布文档模型（`LayerDocument / Layer / Transform`）与素材建初始文档
+- [x] Flyway `edit_sessions`、`session_assets`、`edit_history` + 会话创建/列表/详情/改标题
 
-后续章节（画布与会话、Agent、工具、选区、拆层、部署）按教程继续。
+后续章节（撤销重做、前端画布、Agent、工具、选区、拆层、部署）按教程继续。
