@@ -105,6 +105,11 @@ public class SessionService {
         return toDocument(requireSession(sessionId, userId));
     }
 
+    @Transactional(readOnly = true)
+    public int revision(UUID userId, UUID sessionId) {
+        return requireSession(sessionId, userId).getRevision();
+    }
+
     @Transactional
     public SessionDetailOut applyToolDocument(UUID userId, UUID sessionId, String action,
                                              Map<String, Object> params, LayerDocument document) {

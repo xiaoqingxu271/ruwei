@@ -15,8 +15,11 @@ import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.session.CannotRedoException;
 import com.lc.aiphotoediting.session.CannotUndoException;
+import com.lc.aiphotoediting.session.EmptySelectionException;
 import com.lc.aiphotoediting.session.ExportRejectedException;
+import com.lc.aiphotoediting.session.SelectionUnavailableException;
 import com.lc.aiphotoediting.session.SessionNotFoundException;
+import com.lc.aiphotoediting.session.StaleSelectionException;
 import com.lc.aiphotoediting.storage.StorageException;
 import com.lc.aiphotoediting.tool.ToolParamException;
 import org.slf4j.Logger;
@@ -154,6 +157,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CannotRedoException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse cannotRedo(CannotRedoException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(StaleSelectionException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse staleSelection(StaleSelectionException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(EmptySelectionException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ErrorResponse emptySelection(EmptySelectionException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(SelectionUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse selectionUnavailable(SelectionUnavailableException exception) {
+        log.error("选区服务不可用", exception);
         return new ErrorResponse(exception.getMessage());
     }
 

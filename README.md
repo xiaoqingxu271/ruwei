@@ -167,6 +167,10 @@ app.image.agnes.api-key=你的 Key
 | PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 |
 | GET | `/api/sessions/{id}/history` | 最近 20 条编辑记录（倒序） | 200 / 404 |
 | POST | `/api/sessions/{id}/tools` | 工具调用：文档工具同步生效，像素/生成工具入队 | 202 / 404 / 422 |
+| POST | `/api/sessions/{id}/selection` | 点选或笔刷生成选区 | 200 / 409 / 422 |
+| GET | `/api/sessions/{id}/selection` | 当前修订号的选区 | 200 / 204 |
+| POST | `/api/sessions/{id}/selection/prepare` | 预热选区（当前无操作，为 SAM 预留） | 204 |
+| DELETE | `/api/sessions/{id}/selection` | 清除选区 | 204 |
 | POST | `/api/sessions/{id}/undo` | 撤销到上一步的 `before` 快照 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/redo` | 重做到下一步的 `result` 快照 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/exports` | 导出 zip：当前画布合成图或指定素材 + `manifest.json` | 200 / 404 / 422 |
@@ -188,6 +192,10 @@ app.image.agnes.api-key=你的 Key
 - `adjust_image` 用 Java 像素循环实现 11 项调色（亮度、对比度、高光、阴影、色温、色调、饱和度、自然饱和度、锐化、清晰度、晕影），保留 alpha；`remove_background` 用四角平均色 + 容差抠图，结果标记为 `subject`
 - `replace_background` / `expand_canvas` 用当前画布拍平后调用 `ImageProvider`；`upscale_image` 在会话内拍平后本地插值。单图自动采用，已拆层或一次多张只进图片墙
 - `needs_approval` 目前只是元数据：`replace_background`、`expand_canvas` 标记为需要审批，拦截逻辑留到第 9 章
+- 选区存 Redis `selection:{sessionId}`（24 小时 TTL），只存 `revision`、`mask_asset_id` 与点选标记；画布 revision 变化后旧选区不再返回
+- 请求体 `{revision, points?, strokes?, radius?, append?}`，坐标均为 0–1 归一化值；点选与笔刷二选一，`append` 与当前选区取并集
+- 点选暂用颜色容差泛洪（魔法棒），区域过小时用圆圈兜底；笔刷按短边比例取宽，3 点以上闭合成面
+- 遮罩以 `kind=mask` 素材保存，返回签名 URL；参数错误 422，修订号过期 409「画布已更新，请重新选择」
 - 导出请求 `{asset_ids}` 为空时用 Java2D 合成当前画布（PNG）；否则按顺序打包会话内素材。文件名走 `Content-Disposition`，zip 内含 `manifest.json`（标题、会话、条目尺寸与比例）
 - 会话内指定素材导出时，越权或不在图片墙中的素材返回 422「素材不在该会话中」
 
