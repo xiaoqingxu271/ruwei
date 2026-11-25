@@ -110,9 +110,7 @@ public final class AgentPlan {
         if (calls.isEmpty()) {
             return text.isEmpty() ? FALLBACK : oneSentence(text);
         }
-        if (!text.isEmpty() && !FALLBACK.equals(text)) {
-            return text;
-        }
+        // 有计划时统一用服务端中文复述，避免模型输出英文解释或夹带内部参数
         String labels = calls.stream()
                 .map(call -> registry.labelOf(call.tool(), call.params()))
                 .collect(Collectors.joining("、"));
