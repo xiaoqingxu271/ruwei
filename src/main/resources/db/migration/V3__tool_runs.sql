@@ -1,0 +1,20 @@
+CREATE TABLE tool_runs (
+  id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  session_id CHAR(36) NULL,
+  tool VARCHAR(48) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  progress INT NOT NULL DEFAULT 0,
+  stage VARCHAR(64) NOT NULL DEFAULT '',
+  params JSON NOT NULL,
+  result JSON NOT NULL,
+  error TEXT NULL,
+  retries INT NOT NULL DEFAULT 0,
+  started_at DATETIME(6) NULL,
+  finished_at DATETIME(6) NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY ix_tool_runs_user_created (user_id, created_at),
+  KEY ix_tool_runs_status (status),
+  CONSTRAINT fk_tool_runs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

@@ -6,3 +6,14 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   flyway:
     clean-disabled: false
+
+app:
+  image:
+    # 测试一律用 Mock，避免请求外部模型、消耗额度或依赖网络
+    provider: mock
+    mock:
+      step-delay-ms: 0
+  queue:
+    stream: retouch-test:runs
+    consumer: test-worker
+    block-ms: 500

@@ -2,7 +2,7 @@
 
 Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md` 的章节顺序实现。
 
-当前完成：**项目初始化 + 用户认证**（教程第 2 章）。
+当前完成：**项目初始化 + 用户认证**（教程第 2 章）、**素材上传、Mock 生成、队列与 SSE**（教程第 3 章）。
 
 ## 环境
 
@@ -10,6 +10,8 @@ Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md`
 - Maven（用仓库自带的 `mvnw` 即可）
 - Node 20+（本机 Node 26）
 - MySQL 8.0
+- MinIO（第 3 章起，本机 `D:\Software\minio`，见 `docs/minio-setup.md`）
+- Redis 5.0+（第 3 章起，本机 `D:\Software\Redis-x64-5.0.14.1`，见 `docs/redis-setup.md`）
 
 ## 首次启动
 
@@ -23,7 +25,31 @@ Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md`
 
 脚本会创建 `retouch`、`retouch_test` 两个库和 `retouch / retouch_dev` 账号，不删除任何已有数据。
 
-### 2. 启动后端
+### 2. 启动 MinIO（第 3 章起）
+
+```bash
+cd "D:/Software/minio"
+MINIO_ROOT_USER=retouch MINIO_ROOT_PASSWORD=retouch_dev \
+  ./minio.exe server "D:/Software/minio/data" \
+  --address ":7313" --console-address ":7314"
+```
+
+- S3 API：http://127.0.0.1:7313
+- 控制台：http://127.0.0.1:7314（`retouch / retouch_dev`）
+- 桶 `retouch` 由后端启动时自动创建
+
+详细说明见 `docs/minio-setup.md`。
+
+### 3. 启动 Redis（第 3 章起）
+
+```bash
+cd "D:/Software/Redis-x64-5.0.14.1"
+./redis-server.exe redis.windows.conf
+```
+
+默认 `redis://127.0.0.1:6379`，无密码。详细说明见 `docs/redis-setup.md`。
+
+### 4. 启动后端
 
 ```bash
 ./mvnw spring-boot:run
@@ -31,11 +57,11 @@ Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md`
 
 - API：http://localhost:7302
 - Swagger：http://localhost:7302/api/docs
-- 健康检查：http://localhost:7302/api/health
+- 健康检查：http://localhost:7302/api/health（包含 database / storage / redis）
 
-首次启动时 Flyway 会自动执行 `src/main/resources/db/migration/` 下的迁移。
+首次启动时 Flyway 会自动执行 `src/main/resources/db/migration/` 下的迁移。后端启动时会同时启动 Redis Streams 消费者。
 
-### 3. 启动前端
+### 5. 启动前端
 
 ```bash
 cd frontend
@@ -59,19 +85,91 @@ npm run dev
 - 错误体：`{"detail":"中文提示"}`
 - 会话：JWT 放在 HttpOnly Cookie `session` 中，`SameSite=Lax`，开发环境不启用 `Secure`
 
+## 素材接口
+
+以下接口都需要登录（携带 `session` Cookie）。
+
+| 方法 | 路径 | 说明 | 成功状态 |
+| --- | --- | --- | --- |
+| POST | `/api/assets` | 上传图片，`multipart/form-data` 字段名 `file` | 201 |
+| GET | `/api/assets?limit=50` | 当前用户的素材，按创建时间倒序 | 200 |
+| GET | `/api/assets/{id}` | 素材详情 | 200 / 404 |
+| GET | `/api/assets/library` | 素材库分组（当前无会话表，统一归入「未归入会话」） | 200 |
+
+- 支持格式：JPG、PNG、WebP；单文件 ≤ 20 MB；短边 ≥ 32 px；总像素 ≤ 5000 万
+- 上传后由服务端用 ImageIO 实际解码校验，不信任扩展名
+- 响应字段：`id`、`kind`、`source`、`image_format`、`width`、`height`、`size_bytes`、`has_alpha`、`created_at`、`url`
+- `url` 是指向 MinIO 的预签名地址，默认 15 分钟有效
+- 文件对象键为 `users/{user_id}/{asset_id}.{ext}`；数据库写入失败时会回滚删除已上传的对象
+- 错误：非图片 422、超过 20 MB 413、素材不存在 404、对象存储不可用 503
+
+## 图片生成 Provider
+
+- 接口：`provider/ImageProvider`，方法 `generate` / `edit` / `upscale`，均带进度回调
+- 选择方式：`app.image.provider`（环境变量 `IMAGE_PROVIDER`），支持 `mock` 与 `agnes`
+- `MockImageProvider`（默认）：按提示词 SHA-256 生成稳定的占位图，无需 API Key，也不产生调用费用；每张图默认等待 400 ms 模拟耗时，可用 `IMAGE_MOCK_DELAY_MS` 调整
+- `AgnesImageProvider`：OpenAI 风格图像接口（`agnes-image-2.5-flash`），文生图和图生图都走 `/images/generations`
+  - 需要 `AGNES_API_KEY`；base-url、model、画质档位分别用 `AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`（`1K`/`2K`/`3K`/`4K`）覆盖
+  - Key 只放在被 git 忽略的 `local.properties` 或环境变量里，不要写进源码、文档或提交
+  - 模型只接受固定比例（1:1、3:4、4:3、16:9、9:16、2:3、3:2、21:9），4:5 会按最接近的 3:4 请求，返回后再裁切成交付尺寸
+  - 多张候选图按最多 3 路并发请求；单次调用读取超时 300 秒
+- 输出统一为 PNG 字节；`edit` 传入 `width/height` 时同时改画幅（扩图）；`upscale` 为本地双三次放大，不调用模型
+
+本地启用 Agnes：
+
+```properties
+# local.properties（已被 .gitignore 忽略，由 application.yaml 自动导入）
+app.image.provider=agnes
+app.image.agnes.api-key=你的 Key
+```
+
+## 画幅比例
+
+- `ratio/Ratio`：`1:1`、`4:5`、`3:4`、`9:16`、`16:9`，固定交付尺寸 1080 短边（16:9 为 1920×1080）
+- `ratio/Ratios`：`sizeOf`、`coverSize`（扩图刚好包住原图）、`matchesRatio`、`ratioOf`、`fitEditSize`（编辑接口边长限制 512–2048）
+
+## 任务状态机
+
+`run/ToolRun` 对应 `tool_runs` 表，记录 `params/result`（JSON）、进度、阶段与错误。
+
+- 状态：`queued → running → succeeded / failed / canceled`，终态不可再流转
+- `queued` 可直接取消；`running` 可成功、失败或取消
+- 进度只增不减，成功后固定 100；开始后 `started_at`，结束时 `finished_at`
+- 重复投递由后续队列层按 `status` 与 Redis 锁做幂等
+
+## 生成与任务接口
+
+| 方法 | 路径 | 说明 | 成功状态 |
+| --- | --- | --- | --- |
+| POST | `/api/generations` | 提交文生图任务，异步入队 | 202 |
+| POST | `/api/edits` | 提交图生图任务，异步入队 | 202 |
+| POST | `/api/upscales` | 提交放大任务，异步入队 | 202 |
+| GET | `/api/runs/{id}` | 任务快照与候选图（含重新签发的 URL） | 200 / 404 |
+| GET | `/events/runs/{id}` | SSE 进度推送，终态自动关闭 | 200 |
+
+- 文生图请求体：`prompt`（必填，≤1500 字）、`ratio`、`count`（1–6）、`negative_prompt`、`seed`、`reference_asset_ids`（最多 3 张，必须是自己的素材）
+- 图生图请求体：`image_asset_id`（必填，自己的素材）、`prompt`（必填）、`ratio`（可选；不传则保持原图比例，边长缩放到 512–2048）、`count`（1–6，默认 1）、`negative_prompt`
+- 放大请求体：`asset_id`（必填）、`scale`（2–4，默认 2）；当前为本地双三次插值，不调用模型
+- 编辑与放大都返回同样的 `RunOut`，并通过 `/api/runs/{id}` 或 SSE 查看进度与结果；产物 `kind=generated`、`source=tool`
+- 响应字段：`id`、`tool`、`status`、`progress`、`stage`、`error`、`prompt`、`candidates`、`result`
+- 任务投递到 Redis Stream `retouch:runs`，消费者组 `workers`；消费前检查终态，并用 `lock:run:{id}` 防止并发重复执行
+- 未 ACK 的旧消息在 60 秒后通过 `XPENDING` + `XCLAIM` 认领（兼容 Redis 5，无 `XAUTOCLAIM`）
+- 进度事件发到 Redis 频道 `run:{id}`，SSE 每 15 秒发送一次心跳注释，单个连接最长 10 分钟
+- Mock 模式下不需要任何外部 Key：提交提示词后四宫格会依次出现候选图
+
 ## 测试
 
 ```bash
 ./mvnw test
 ```
 
-集成测试使用 `retouch_test` 库，需先执行 `docs/sql/init.sql`。
+集成测试使用 `retouch_test` 库，需先执行 `docs/sql/init.sql`；素材与生成链路测试还需要本机 MinIO 与 Redis 在运行（不可用时自动跳过）。
 
 ## 配置
 
 - 默认 profile：`dev`，数据源在 `application-dev.yaml`
 - 测试 profile：`test`，数据源在 `src/test/resources/application-test.yaml`
-- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`
+- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`
 
 ## 当前范围
 
@@ -82,5 +180,17 @@ npm run dev
 - [x] 注册 / 登录 / 登出 / me
 - [x] `/api/health`、Swagger
 - [x] 认证集成测试与前端登录联调
+- [x] `StorageService` 抽象 + MinIO 实现（桶自动创建、签名 URL、读写删测试）
+- [x] Flyway `assets` 表迁移
+- [x] 图片上传（格式/尺寸/像素校验）、素材列表/详情/素材库
+- [x] 素材模块测试（探针单测 + 上传集成测试）
+- [x] `ImageProvider` 接口 + Mock 实现（稳定占位图、进度回调、放大）
+- [x] 画幅比例与尺寸体系（固定交付尺寸、cover 扩图、编辑尺寸适配）
+- [x] Flyway `tool_runs` 表 + 单向状态机
+- [x] Redis Streams 队列与 Worker 消费（终态幂等、执行锁、未 ACK 认领）
+- [x] `POST /api/generations`、`POST /api/edits`、`POST /api/upscales`、`GET /api/runs/{id}`、`GET /events/runs/{id}` SSE
+- [x] Mock 模式下创作页 → 进度 → 四宫格候选图全链路
+- [x] Agnes 真实图像模型接入（文生图 / 图生图、比例映射、交付尺寸归一化）
+- [x] 图生图与放大接口（异步任务、产物入库、真实 Agnes 图生图验证）
 
-后续章节（素材、生成、画布、Agent、工具、选区、拆层、部署）按教程继续。
+后续章节（画布与会话、Agent、工具、选区、拆层、部署）按教程继续。

@@ -1,6 +1,8 @@
 # 待办：项目初始化 + 用户模块（教程第 2 章）
 
-> 进度（2026-11-25）：P1–P7 已完成并验证（后端 12 个测试通过，浏览器完成注册/刷新/登出/登录）。P8 的 README 已补，git 提交待确认。
+> 进度（2026-11-25）：P1–P8 已完成并验证（后端 20 个测试通过，浏览器完成注册/刷新/登出/登录），已提交 `12df90b`。
+>
+> 第 3 章（对象存储、生成与推送）已完成 3.1–3.5、3.7–3.10：`StorageService` + MinIO、`ImageProbe`、`assets` 表、上传/列表/详情/素材库接口；`ImageProvider` 接口 + Mock 占位图；画幅比例与尺寸体系；`tool_runs` 表与单向状态机；Redis Streams 队列与 Worker；`POST /api/generations`、`POST /api/edits`、`POST /api/upscales`、`GET /api/runs/{id}`、`GET /events/runs/{id}` SSE；前端创作页四宫格与进度条已联调。3.6 未接 DashScope，改用 Agnes（OpenAI 风格）图像接口 `agnes-image-2.5-flash` 完成真实生成，`IMAGE_PROVIDER=agnes` + `AGNES_API_KEY` 启用；Mock 仍为默认，测试固定走 Mock。
 >
 > 目标：工程能启动、数据库能迁移、注册/登录/登出/me 可用、Cookie 会话与前端登录页跑通。
 > 依据：`docs/java-springboot-tutorial.md` 与 `D:\Code\ai-picture-editor` 的 Python 实现。

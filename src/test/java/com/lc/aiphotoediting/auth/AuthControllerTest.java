@@ -116,7 +116,8 @@ class AuthControllerTest {
         mvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.api").value("ok"))
-                .andExpect(jsonPath("$.database").value("ok"));
+                .andExpect(jsonPath("$.database").value("ok"))
+                .andExpect(jsonPath("$.storage").exists());
     }
 
     private MvcResult register(String username) throws Exception {

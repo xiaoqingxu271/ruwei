@@ -1,5 +1,7 @@
 package com.lc.aiphotoediting.health;
 
+import com.lc.aiphotoediting.storage.StorageService;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,9 +14,14 @@ import java.util.Map;
 public class HealthController {
 
     private final JdbcTemplate jdbcTemplate;
+    private final StorageService storageService;
+    private final StringRedisTemplate redis;
 
-    public HealthController(JdbcTemplate jdbcTemplate) {
+    public HealthController(JdbcTemplate jdbcTemplate, StorageService storageService,
+                            StringRedisTemplate redis) {
         this.jdbcTemplate = jdbcTemplate;
+        this.storageService = storageService;
+        this.redis = redis;
     }
 
     @GetMapping
@@ -26,6 +33,27 @@ public class HealthController {
         } catch (Exception exception) {
             database = "error: " + exception.getClass().getSimpleName();
         }
-        return Map.of("api", "ok", "database", database);
+
+        String storage;
+        try {
+            storageService.ensureBucket();
+            storage = "ok";
+        } catch (Exception exception) {
+            storage = "error: " + exception.getClass().getSimpleName();
+        }
+
+        String redisStatus;
+        try (var connection = redis.getConnectionFactory().getConnection()) {
+            connection.ping();
+            redisStatus = "ok";
+        } catch (Exception exception) {
+            redisStatus = "error: " + exception.getClass().getSimpleName();
+        }
+
+        return Map.of(
+                "api", "ok",
+                "database", database,
+                "storage", storage,
+                "redis", redisStatus);
     }
 }

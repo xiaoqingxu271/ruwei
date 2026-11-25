@@ -1,7 +1,13 @@
 package com.lc.aiphotoediting.common;
 
+import com.lc.aiphotoediting.asset.AssetNotFoundException;
+import com.lc.aiphotoediting.asset.FileTooLargeException;
+import com.lc.aiphotoediting.asset.ImageRejectedException;
 import com.lc.aiphotoediting.auth.InvalidCredentialsException;
 import com.lc.aiphotoediting.auth.UsernameTakenException;
+import com.lc.aiphotoediting.queue.QueueException;
+import com.lc.aiphotoediting.run.RunNotFoundException;
+import com.lc.aiphotoediting.storage.StorageException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -12,6 +18,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -58,6 +66,56 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
     public ErrorResponse methodNotAllowed() {
         return new ErrorResponse("请求方法不支持");
+    }
+
+    @ExceptionHandler(ImageRejectedException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ErrorResponse imageRejected(ImageRejectedException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(FileTooLargeException.class)
+    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+    public ErrorResponse fileTooLarge(FileTooLargeException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+    public ErrorResponse maxUploadSizeExceeded() {
+        return new ErrorResponse("文件超过 20 MB 上限");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse missingFile() {
+        return new ErrorResponse("请选择要上传的文件");
+    }
+
+    @ExceptionHandler(AssetNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse assetNotFound(AssetNotFoundException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(RunNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse runNotFound(RunNotFoundException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(StorageException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse storageUnavailable(StorageException exception) {
+        log.error("对象存储操作失败", exception);
+        return new ErrorResponse("对象存储不可用，请稍后重试");
+    }
+
+    @ExceptionHandler(QueueException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse queueUnavailable(QueueException exception) {
+        log.error("任务队列不可用", exception);
+        return new ErrorResponse(exception.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

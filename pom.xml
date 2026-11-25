@@ -30,6 +30,8 @@
         <java.version>21</java.version>
         <jjwt.version>0.12.7</jjwt.version>
         <springdoc.version>3.2.1</springdoc.version>
+        <minio.version>8.5.17</minio.version>
+        <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
     </properties>
     <dependencies>
         <dependency>
@@ -89,6 +91,26 @@
             <artifactId>jjwt-jackson</artifactId>
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- 对象存储：第 3 章素材与生成结果 -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>${minio.version}</version>
+        </dependency>
+
+        <!-- ImageIO 的 WebP 读取支持 -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>${twelvemonkeys.version}</version>
+        </dependency>
+
+        <!-- Redis Streams 任务队列与 Pub/Sub 进度推送 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
         <!-- Swagger -->

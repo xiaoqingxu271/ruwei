@@ -8,20 +8,49 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 
 ## 工程规范
 
+### 提交粒度
+
+- **完成一个可独立验证的模块就提交**（如素材上传、图片 Provider、队列与推送、画布），不要攒到章节结束才一次提交。
+- **一次提交只包含一个模块的改动**；不要跨模块提交（例如把画布改动混进生成接口的提交）。跨模块的公共重构单独成一次提交，并在信息里说明原因。
+- 提交前必须跑通 `./mvnw test`；提交信息写清该模块的完成范围与关键决策。
+- 文档（`README.md`、`docs/`）跟随对应模块一起提交，不单独堆积到最后。
+
 ### 依赖按需引入
 
 - **只在实际开发某个模块、真正用到某个库时，才往 `pom.xml` 添加该依赖**；不为后续章节预埋依赖。
 - 引入依赖时在当次提交或任务说明中写清用途，例如「JJWT：签发/校验会话令牌」。
 - 优先使用 Spring Boot BOM 管理的版本；仅 BOM 未管理的库才显式写 `<version>`。
-- 暂时用不到的依赖（如 Redis、MinIO、Actuator、ONNX Runtime、OpenCV）等对应章节开始时再加。
+- 暂时用不到的依赖（如 Actuator、ONNX Runtime、OpenCV）等对应章节开始时再加。
 
-**当前阶段（项目初始化 + 用户模块）允许引入**：Validation、Security、Data JPA、MySQL 驱动、Flyway、JJWT、springdoc（本阶段需要 Swagger 时）、测试相关依赖。
+**第 3 章已按需引入**：MinIO SDK、TwelveMonkeys WebP、`spring-boot-starter-data-redis`（Streams 任务队列 + Pub/Sub 进度推送）。
 
 ### Spring Boot 4 注意
 
 - Flyway 自动配置由 `spring-boot-starter-flyway` 引入；只加 `flyway-core` 不会自动执行迁移。
 - 测试注解 `@AutoConfigureMockMvc` 位于 `org.springframework.boot.webmvc.test.autoconfigure`。
 - 默认使用 Jackson 3，包名为 `tools.jackson.*`，不要照抄 Jackson 2 的 `com.fasterxml.jackson.*` 示例。
+
+### 对象存储
+
+- 本地开发使用 MinIO，S3 兼容；启动方式见 `docs/minio-setup.md`。
+- 业务代码只依赖 `com.lc.aiphotoediting.storage.StorageService`，换 OSS/R2 时只替换实现类。
+- MinIO 未启动时应用仍可启动，`/api/health` 的 `storage` 会显示 `error`。
+
+### 图片模型
+
+- 业务代码只依赖 `provider/ImageProvider`；`ProviderConfig` 按 `app.image.provider` 选 `mock` / `agnes`，未配置 Key 时回退 Mock。
+- Agnes（OpenAI 风格，`agnes-image-2.5-flash`）的真实 Key 只放被 git 忽略的 `local.properties` 或环境变量 `AGNES_API_KEY`，不得写入源码、文档或提交。
+- 模型只接受固定比例；4:5 请求最近的 3:4，返回后由 `ImageOps.normalize` 等比覆盖并居中裁切成交付尺寸。
+- 测试 profile 强制 `provider: mock`，测试不得请求外部模型。
+
+### 队列与进度推送
+
+- 本地 Redis 5.0，启动与排查见 `docs/redis-setup.md`；Redis 未启动时应用仍可启动，但生成任务会返回 503。
+- 任务走 Redis Streams：流 `retouch:runs`、消费者组 `workers`，消息体只有 `run_id`。
+- 消费前先查 `tool_runs.status`，终态直接跳过；再用 `lock:run:{id}`（`SET NX EX 600`）防止并发重复执行。
+- 未 ACK 消息用 `XPENDING` + `XCLAIM` 认领（Redis 5 没有 `XAUTOCLAIM`）。
+- 进度走 Pub/Sub 频道 `run:{id}`；SSE 路径固定为 `/events/runs/{id}`（不挂在 `/api` 下），15 秒心跳、10 分钟上限、终态关闭。
+- `spring.data.redis.timeout` 必须大于 `XREADGROUP` 的 BLOCK 时间，否则阻塞读会先被客户端判超时。
 
 ### 数据库约定（MySQL 8.0）
 
