@@ -1,5 +1,9 @@
 package com.lc.aiphotoediting.common;
 
+import com.lc.aiphotoediting.agent.CannotCancelTurnException;
+import com.lc.aiphotoediting.agent.CannotConfirmTurnException;
+import com.lc.aiphotoediting.agent.CannotRetryTurnException;
+import com.lc.aiphotoediting.agent.TurnNotFoundException;
 import com.lc.aiphotoediting.asset.AssetNotFoundException;
 import com.lc.aiphotoediting.asset.FileTooLargeException;
 import com.lc.aiphotoediting.asset.ImageRejectedException;
@@ -143,6 +147,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CannotRedoException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse cannotRedo(CannotRedoException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(TurnNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse turnNotFound(TurnNotFoundException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(CannotConfirmTurnException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse cannotConfirm(CannotConfirmTurnException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(CannotCancelTurnException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse cannotCancel(CannotCancelTurnException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(CannotRetryTurnException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse cannotRetry(CannotRetryTurnException exception) {
         return new ErrorResponse(exception.getMessage());
     }
 

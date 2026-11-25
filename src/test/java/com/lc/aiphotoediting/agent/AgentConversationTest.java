@@ -1,0 +1,259 @@
+package com.lc.aiphotoediting.agent;
+
+import com.jayway.jsonpath.JsonPath;
+import com.lc.aiphotoediting.storage.StorageService;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class AgentConversationTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private StorageService storage;
+
+    @Autowired
+    private StringRedisTemplate redis;
+
+    @BeforeEach
+    void requireInfrastructure() {
+        try {
+            storage.ensureBucket();
+            redis.getConnectionFactory().getConnection().ping();
+        } catch (RuntimeException exception) {
+            Assumptions.abort("MinIO 或 Redis 不可用，跳过 Agent 测试");
+        }
+    }
+
+    @Test
+    void singleStepExecutesImmediately() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        String body = send(session, sessionId, "水平翻转")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("succeeded"))
+                .andExpect(jsonPath("$.reply").value(containsString("水平翻转")))
+                .andExpect(jsonPath("$.steps", hasSize(1)))
+                .andExpect(jsonPath("$.steps[0].tool").value("flip_layer"))
+                .andExpect(jsonPath("$.steps[0].label").value("水平翻转"))
+                .andExpect(jsonPath("$.steps[0].status").value("succeeded"))
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(
+                        (String) JsonPath.read(body, "$.steps[0].run_id"))
+                .isNotBlank();
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(-1.0))
+                .andExpect(jsonPath("$.can_undo").value(true));
+    }
+
+    @Test
+    void multiStepWaitsForConfirmationThenExecutes() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        String turn = send(session, sessionId, "先水平翻转，再旋转90度")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("queued"))
+                .andExpect(jsonPath("$.steps", hasSize(2)))
+                .andExpect(jsonPath("$.steps[0].status").value("pending"))
+                .andExpect(jsonPath("$.steps[1].status").value("pending"))
+                .andExpect(jsonPath("$.steps[1].depends_on[0]").value("s1"))
+                .andExpect(jsonPath("$.reply").value(containsString("确认后开始")))
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turn, "$.id");
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(1.0))
+                .andExpect(jsonPath("$.document.layers[0].transform.rotation").value(0.0));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/confirm")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("succeeded"))
+                .andExpect(jsonPath("$.steps[0].status").value("succeeded"))
+                .andExpect(jsonPath("$.steps[1].status").value("succeeded"));
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(-1.0))
+                .andExpect(jsonPath("$.document.layers[0].transform.rotation").value(90.0));
+    }
+
+    @Test
+    void cancelsQueuedPlan() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String turn = send(session, sessionId, "先水平翻转，再旋转90度")
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turn, "$.id");
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/cancel")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("canceled"))
+                .andExpect(jsonPath("$.steps[0].status").value("canceled"))
+                .andExpect(jsonPath("$.steps[1].status").value("canceled"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/confirm")
+                        .cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("当前没有待确认的步骤"));
+    }
+
+    @Test
+    void repliesWithoutPlanForUnknownInstruction() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        send(session, sessionId, "今天天气不错")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("succeeded"))
+                .andExpect(jsonPath("$.steps", hasSize(0)))
+                .andExpect(jsonPath("$.reply").value(containsString("没太理解")));
+    }
+
+    @Test
+    void reportsFailedToolAndAllowsRetry() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        String turn = send(session, sessionId, "裁剪成 99:99")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("failed"))
+                .andExpect(jsonPath("$.error").value(containsString("不支持的画幅比例")))
+                .andExpect(jsonPath("$.steps[0].status").value("failed"))
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turn, "$.id");
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/retry")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("failed"));
+    }
+
+    @Test
+    void listsTurnsInOrder() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        send(session, sessionId, "水平翻转");
+        send(session, sessionId, "垂直翻转");
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].goal").value("水平翻转"))
+                .andExpect(jsonPath("$[1].goal").value("垂直翻转"));
+    }
+
+    @Test
+    void rejectsUnknownTurnAndInvalidActions() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String turn = send(session, sessionId, "水平翻转")
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turn, "$.id");
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/"
+                        + UUID.randomUUID() + "/confirm").cookie(session))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("对话不存在"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/confirm")
+                        .cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("当前没有待确认的步骤"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/cancel")
+                        .cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("当前没有可取消的步骤"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/retry")
+                        .cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("没有失败的步骤可重试"));
+    }
+
+    @Test
+    void requiresLogin() throws Exception {
+        mvc.perform(get("/api/sessions/" + UUID.randomUUID() + "/messages"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions send(
+            Cookie session, String sessionId, String text) throws Exception {
+        return mvc.perform(post("/api/sessions/" + sessionId + "/messages")
+                .cookie(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"" + text + "\"}"));
+    }
+
+    private String newSession(Cookie session) throws Exception {
+        String assetId = upload(session, png(640, 480));
+        MvcResult created = mvc.perform(post("/api/sessions")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"current_asset_id\":\"" + assetId + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+    }
+
+    private String upload(Cookie session, byte[] data) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "source.png", "image/png", data);
+        MvcResult uploaded = mvc.perform(multipart("/api/assets").file(file).cookie(session))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return JsonPath.read(uploaded.getResponse().getContentAsString(), "$.id");
+    }
+
+    private Cookie register() throws Exception {
+        String username = "agent_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        MvcResult result = mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"secret123\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return result.getResponse().getCookie("session");
+    }
+
+    private static byte[] png(int width, int height) throws Exception {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            ImageIO.write(image, "png", output);
+            return output.toByteArray();
+        }
+    }
+}

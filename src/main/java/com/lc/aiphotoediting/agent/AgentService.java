@@ -1,0 +1,215 @@
+package com.lc.aiphotoediting.agent;
+
+import com.lc.aiphotoediting.agent.dto.MessageIn;
+import com.lc.aiphotoediting.agent.dto.TurnOut;
+import com.lc.aiphotoediting.agent.tool.CanvasBrief;
+import com.lc.aiphotoediting.agent.tool.ToolRegistry;
+import com.lc.aiphotoediting.agent.tool.UnknownToolException;
+import com.lc.aiphotoediting.canvas.CanvasToolException;
+import com.lc.aiphotoediting.run.RunStatus;
+import com.lc.aiphotoediting.run.dto.RunOut;
+import com.lc.aiphotoediting.session.SessionService;
+import com.lc.aiphotoediting.session.SessionToolService;
+import com.lc.aiphotoediting.session.dto.SessionDetailOut;
+import com.lc.aiphotoediting.session.dto.ToolInvokeIn;
+import com.lc.aiphotoediting.session.dto.ToolInvokeOut;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 一轮对话的规划、落库与计划执行。
+ * 不包大事务：每个工具步骤复用 {@link SessionToolService} 自己的事务，失败只影响该步骤。
+ */
+@Service
+public class AgentService {
+
+    private final SessionService sessions;
+    private final SessionToolService tools;
+    private final AgentTurnRepository turns;
+    private final ToolRegistry registry;
+    private final Planner planner;
+
+    public AgentService(SessionService sessions, SessionToolService tools,
+                        AgentTurnRepository turns, ToolRegistry registry, Planner planner) {
+        this.sessions = sessions;
+        this.tools = tools;
+        this.turns = turns;
+        this.registry = registry;
+        this.planner = planner;
+    }
+
+    public List<TurnOut> list(UUID userId, UUID sessionId) {
+        sessions.detail(userId, sessionId);
+        return turns.findBySessionIdOrderByCreatedAtAsc(sessionId).stream()
+                .map(turn -> TurnOut.of(turn, registry))
+                .toList();
+    }
+
+    public TurnOut send(UUID userId, UUID sessionId, MessageIn input) {
+        SessionDetailOut session = sessions.detail(userId, sessionId);
+        PlanResult planned;
+        try {
+            planned = planner.plan(input.text(), CanvasBrief.describe(session));
+        } catch (PlannerUnavailableException exception) {
+            AgentTurn failed = new AgentTurn(UUID.randomUUID(), userId, sessionId,
+                    session.revision(), input.text(), "", List.of(),
+                    RunStatus.failed, exception.getMessage());
+            return save(failed);
+        }
+
+        List<ToolCall> calls = new ArrayList<>();
+        String reply = planned.reply();
+        try {
+            for (ToolCall call : planned.calls()) {
+                registry.specOf(call.tool());
+                calls.add(call);
+            }
+        } catch (UnknownToolException exception) {
+            calls.clear();
+            reply = "这一步暂时执行不了：" + exception.getMessage();
+        }
+        if (calls.size() > AgentPlan.MAX_STEPS) {
+            calls.clear();
+            reply = "计划超过 " + AgentPlan.MAX_STEPS + " 步，请拆成多次说明";
+        }
+
+        AgentTurn turn = new AgentTurn(UUID.randomUUID(), userId, sessionId,
+                session.revision(), input.text(), "", List.of(), RunStatus.succeeded, null);
+
+        if (calls.isEmpty()) {
+            turn.setReply(AgentPlan.spoken(reply, List.of(), registry));
+            return save(turn);
+        }
+
+        turn.setPlan(AgentPlan.assemble(calls));
+        turn.setReply(AgentPlan.spoken(reply, calls, registry));
+        if (calls.size() == 1) {
+            turn.setStatus(RunStatus.running);
+            return execute(turns.save(turn), userId);
+        }
+
+        turn.setStatus(RunStatus.queued);
+        return save(turn);
+    }
+
+    public TurnOut confirm(UUID userId, UUID sessionId, UUID turnId) {
+        AgentTurn turn = requireTurn(userId, sessionId, turnId);
+        if (turn.getStatus() != RunStatus.queued) {
+            throw new CannotConfirmTurnException();
+        }
+        turn.setStatus(RunStatus.running);
+        return execute(turn, userId);
+    }
+
+    public TurnOut cancel(UUID userId, UUID sessionId, UUID turnId) {
+        AgentTurn turn = requireTurn(userId, sessionId, turnId);
+        if (turn.getStatus().isTerminal()) {
+            throw new CannotCancelTurnException();
+        }
+        List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
+        AgentPlan.cancelRemaining(plan);
+        turn.setPlan(plan);
+        turn.setStatus(RunStatus.canceled);
+        return save(turn);
+    }
+
+    public TurnOut retry(UUID userId, UUID sessionId, UUID turnId) {
+        AgentTurn turn = requireTurn(userId, sessionId, turnId);
+        if (turn.getStatus() != RunStatus.failed) {
+            throw new CannotRetryTurnException();
+        }
+
+        List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
+        boolean retryable = false;
+        for (Map<String, Object> step : plan) {
+            String status = AgentPlan.status(step);
+            if (AgentPlan.SUCCEEDED.equals(status) || AgentPlan.CANCELED.equals(status)) {
+                continue;
+            }
+            step.put("run_id", null);
+            step.put("status", AgentPlan.PENDING);
+            retryable = true;
+        }
+        if (!retryable) {
+            throw new CannotRetryTurnException();
+        }
+
+        turn.setPlan(plan);
+        turn.setStatus(RunStatus.running);
+        turn.setError(null);
+        return execute(turn, userId);
+    }
+
+    private TurnOut execute(AgentTurn turn, UUID userId) {
+        List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
+        String failure = null;
+
+        for (Map<String, Object> step : plan) {
+            if (failure != null) {
+                break;
+            }
+            String status = AgentPlan.status(step);
+            if (AgentPlan.SUCCEEDED.equals(status) || AgentPlan.CANCELED.equals(status)) {
+                continue;
+            }
+
+            String tool = String.valueOf(step.get("tool"));
+            Map<String, Object> params = params(step);
+            step.put("status", AgentPlan.RUNNING);
+            turn.setPlan(plan);
+            turn.setStatus(RunStatus.running);
+            turn = turns.save(turn);
+
+            try {
+                ToolInvokeOut output = tools.invoke(userId, turn.getSessionId(),
+                        new ToolInvokeIn(tool, params));
+                RunOut run = output.run();
+                step.put("run_id", run.id().toString());
+                step.put("status", run.status());
+                if (!RunStatus.succeeded.name().equals(run.status())) {
+                    failure = run.error() == null || run.error().isBlank()
+                            ? "步骤未完成"
+                            : run.error();
+                }
+            } catch (CanvasToolException | UnknownToolException exception) {
+                step.put("status", AgentPlan.FAILED);
+                failure = exception.getMessage();
+            } catch (RuntimeException exception) {
+                step.put("status", AgentPlan.FAILED);
+                failure = "这一步暂时执行不了，请重试";
+            }
+        }
+
+        turn.setPlan(plan);
+        if (failure != null) {
+            turn.setStatus(RunStatus.failed);
+            turn.setError(failure);
+        } else {
+            turn.setStatus(AgentPlan.settle(plan));
+            turn.setError(null);
+        }
+        return save(turn);
+    }
+
+    private AgentTurn requireTurn(UUID userId, UUID sessionId, UUID turnId) {
+        return turns.findByIdAndSessionIdAndUserId(turnId, sessionId, userId)
+                .orElseThrow(TurnNotFoundException::new);
+    }
+
+    private TurnOut save(AgentTurn turn) {
+        return TurnOut.of(turns.save(turn), registry);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> params(Map<String, Object> step) {
+        Object raw = step.get("params");
+        return raw instanceof Map<?, ?> map
+                ? new LinkedHashMap<>((Map<String, Object>) map)
+                : Map.of();
+    }
+}

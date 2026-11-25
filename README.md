@@ -170,6 +170,11 @@ app.image.agnes.api-key=你的 Key
 | POST | `/api/sessions/{id}/undo` | 撤销到上一步的 `before` 快照 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/redo` | 重做到下一步的 `result` 快照 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/exports` | 导出 zip：当前画布合成图或指定素材 + `manifest.json` | 200 / 404 / 422 |
+| GET | `/api/sessions/{id}/messages` | Agent 对话记录（按创建时间升序） | 200 / 404 |
+| POST | `/api/sessions/{id}/messages` | 发送一句指令，返回本轮计划 | 201 / 404 |
+| POST | `/api/sessions/{id}/messages/{tid}/confirm` | 确认并执行多步计划 | 200 / 404 / 409 |
+| POST | `/api/sessions/{id}/messages/{tid}/cancel` | 取消待执行步骤 | 200 / 404 / 409 |
+| POST | `/api/sessions/{id}/messages/{tid}/retry` | 重试失败步骤 | 200 / 404 / 409 |
 
 - 创建请求：`current_asset_id`（必填，自己的素材）、`asset_ids`（可选，图片墙顺序）、`title`（默认「未命名会话」）
 - 文档结构：`{width, height, layers}`；图层字段 `id/kind/name/width/height/asset_id/transform/opacity/visible/locked/source_hash/text/font_size/fill`
@@ -180,6 +185,14 @@ app.image.agnes.api-key=你的 Key
 - 工具请求 `{tool, params}` 同步修改文档并写入历史；`layer_id` 缺省时作用于最上层可见图像层，值为 `null` 视同未传
 - 导出请求 `{asset_ids}` 为空时用 Java2D 合成当前画布（PNG）；否则按顺序打包会话内素材。文件名走 `Content-Disposition`，zip 内含 `manifest.json`（标题、会话、条目尺寸与比例）
 - 会话内指定素材导出时，越权或不在图片墙中的素材返回 422「素材不在该会话中」
+
+## Agent 对话
+
+- 规划器通过 `app.agent.provider` 选择：默认 `mock`（关键词规则，无需 Key）；`openai` 走 OpenAI 兼容的 `/chat/completions`（默认 DashScope 兼容模式），未配置 Key 时自动回退 Mock
+- 工具签名来自 `ToolRegistry`：服务端校验与模型函数调用共用同一份 JSON Schema，`scale_layer` 的界面专用 `x/y` 对模型隐藏
+- 单步计划立即执行；多步计划先落为 `queued`，用户确认后按顺序执行，每步创建 `tool_runs` 并写 `edit_history`
+- 步骤状态随执行实时写回 `agent_runs.plan`，刷新后按落库状态恢复；失败的步骤返回可读错误，可重试
+- 规划模型不可用、返回未知工具或非法参数时不会污染会话：本轮落为 `failed` 或直接给出中文说明
 
 ## 测试
 
@@ -193,7 +206,7 @@ app.image.agnes.api-key=你的 Key
 
 - 默认 profile：`dev`，数据源在 `application-dev.yaml`
 - 测试 profile：`test`，数据源在 `src/test/resources/application-test.yaml`
-- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`
+- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`
 
 ## 当前范围
 
@@ -221,5 +234,8 @@ app.image.agnes.api-key=你的 Key
 - [x] 编辑历史（保留 20 条）、撤销/重做、重做分支截断与 revision 快照
 - [x] 画布工具接口（9 个纯文档工具）与前端 `EditorPage` 联调
 - [x] 导出打包（画布合成 / 指定素材 + manifest），前端导出页可直接下载
+- [x] Agent 工具注册表、画布摘要与 Mock/OpenAI 兼容规划器
+- [x] 对话落库（`agent_runs`）、单步执行、多步确认、取消与重试
+- [x] 编辑器左栏对话与计划卡片联调
 
-后续章节（Agent、选区、拆层、部署）按教程继续。
+后续章节（选区、拆层、部署）按教程继续。
