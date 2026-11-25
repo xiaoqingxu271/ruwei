@@ -111,10 +111,12 @@ Selection = {
 
 ## M7.4 Agent 接入与前端联调
 
-- [ ] `MockPlanner` 支持「消除选中」「替换成…」关键词
-- [ ] `AgentService.send` 把当前选区钉进需要遮罩的步骤
-- [ ] 测试：多步计划共用同一 mask、续跑不丢选区
-- [ ] 前端点选/笔刷、清除、消除、替换联调与 README 更新
+- [x] `MockPlanner` 支持「消除选中」「替换成…」关键词
+- [x] `AgentService.send` 把当前选区钉进需要遮罩的步骤
+- [x] 测试：多步计划共用同一 mask、续跑不丢选区（`AgentConversationTest`）
+- [ ] 前端点选/笔刷、清除、消除、替换浏览器联调（前后端字段已对齐：`mask_asset_id` / `revision` / `layer_id`）
+- [x] README 选区接口、局部工具与 Agent 钉选区说明
+- [x] 提交信息：`feat: 选区接入 Agent 多步计划`
 
 ## 风险与约定
 

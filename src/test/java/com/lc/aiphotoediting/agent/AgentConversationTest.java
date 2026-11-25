@@ -157,6 +157,52 @@ class AgentConversationTest {
     }
 
     @Test
+    void pinsSelectionIntoQueuedAgentPlan() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String selected = mvc.perform(post("/api/sessions/" + sessionId + "/selection")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":1,\"points\":[{\"x\":0.5,\"y\":0.5}]}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String maskId = JsonPath.read(selected, "$.mask.id");
+
+        String body = send(session, sessionId, "先调色再消除选中的衣服")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("queued"))
+                .andExpect(jsonPath("$.steps", hasSize(2)))
+                .andExpect(jsonPath("$.steps[0].tool").value("adjust_image"))
+                .andExpect(jsonPath("$.steps[1].tool").value("erase_region"))
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(body, "$.id");
+
+        AgentTurn turn = turns.findById(UUID.fromString(turnId)).orElseThrow();
+        java.util.Map<String, Object> adjust =
+                (java.util.Map<String, Object>) turn.getPlan().get(0).get("params");
+        java.util.Map<String, Object> erase =
+                (java.util.Map<String, Object>) turn.getPlan().get(1).get("params");
+        org.assertj.core.api.Assertions.assertThat(adjust).doesNotContainKey("mask_asset_id");
+        org.assertj.core.api.Assertions.assertThat(erase)
+                .containsEntry("mask_asset_id", maskId);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/confirm")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("running"));
+
+        awaitTurnSettled(session, sessionId);
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(jsonPath("$[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[1].status").value("succeeded"));
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/selection").cookie(session))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void chainsQueuedStepsAfterConfirmation() throws Exception {
         Cookie session = register();
         String sessionId = newSession(session);

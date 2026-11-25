@@ -76,8 +76,21 @@ class MockPlannerTest {
     }
 
     @Test
+    void plansEraseAndReplaceRegion() {
+        PlanResult erase = planner.plan("消除选中的衣服", "画布 640×480");
+        assertThat(erase.calls()).hasSize(1);
+        assertThat(erase.calls().get(0).tool()).isEqualTo("erase_region");
+        assertThat(erase.calls().get(0).params()).containsEntry("prompt", "选中的衣服");
+
+        PlanResult replace = planner.plan("把衣服替换成红色", "画布 640×480");
+        assertThat(replace.calls()).hasSize(1);
+        assertThat(replace.calls().get(0).tool()).isEqualTo("replace_region");
+        assertThat(replace.calls().get(0).params()).containsEntry("prompt", "红色");
+    }
+
+    @Test
     void refusesToolThatIsNotAvailableYet() {
-        PlanResult result = planner.plan("把人物消除掉", "画布 640×480");
+        PlanResult result = planner.plan("把商品拆层", "画布 640×480");
 
         assertThat(result.calls()).isEmpty();
         assertThat(result.reply()).contains("开发中");

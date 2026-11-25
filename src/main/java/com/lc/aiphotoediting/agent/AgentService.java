@@ -11,6 +11,7 @@ import com.lc.aiphotoediting.run.RunStatus;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
 import com.lc.aiphotoediting.run.dto.RunOut;
+import com.lc.aiphotoediting.session.SelectionService;
 import com.lc.aiphotoediting.session.SessionService;
 import com.lc.aiphotoediting.session.SessionToolService;
 import com.lc.aiphotoediting.session.dto.SessionDetailOut;
@@ -38,16 +39,19 @@ public class AgentService {
     private final ToolRunService runs;
     private final ToolRegistry registry;
     private final Planner planner;
+    private final SelectionService selections;
 
     public AgentService(SessionService sessions, SessionToolService tools,
                         AgentTurnRepository turns, ToolRunService runs,
-                        ToolRegistry registry, Planner planner) {
+                        ToolRegistry registry, Planner planner,
+                        SelectionService selections) {
         this.sessions = sessions;
         this.tools = tools;
         this.turns = turns;
         this.runs = runs;
         this.registry = registry;
         this.planner = planner;
+        this.selections = selections;
     }
 
     public List<TurnOut> list(UUID userId, UUID sessionId) {
@@ -84,6 +88,7 @@ public class AgentService {
             calls.clear();
             reply = "计划超过 " + AgentPlan.MAX_STEPS + " 步，请拆成多次说明";
         }
+        pinSelection(userId, sessionId, session.revision(), calls);
 
         AgentTurn turn = new AgentTurn(UUID.randomUUID(), userId, sessionId,
                 session.revision(), input.text(), "", List.of(), RunStatus.succeeded, null);
@@ -265,6 +270,35 @@ public class AgentService {
             turn.setError(null);
         }
         return save(turn);
+    }
+
+    /**
+     * 把当轮选区钉进每个需要遮罩的步骤：第一步执行后 revision 会变，
+     * 后续步骤只有靠显式 mask_asset_id 才能继续使用同一块区域。
+     */
+    private void pinSelection(UUID userId, UUID sessionId, int revision,
+                              List<ToolCall> calls) {
+        if (calls.isEmpty()) {
+            return;
+        }
+        UUID maskId = selections.pinnedMask(userId, sessionId, revision);
+        if (maskId == null) {
+            return;
+        }
+        for (int index = 0; index < calls.size(); index++) {
+            ToolCall call = calls.get(index);
+            if (!wantsMask(call.tool()) || call.params().containsKey("mask_asset_id")) {
+                continue;
+            }
+            Map<String, Object> params = new LinkedHashMap<>(call.params());
+            params.put("mask_asset_id", maskId.toString());
+            calls.set(index, new ToolCall(call.tool(), params));
+        }
+    }
+
+    private boolean wantsMask(String tool) {
+        Object properties = registry.specOf(tool).schema().get("properties");
+        return properties instanceof Map<?, ?> map && map.containsKey("mask_asset_id");
     }
 
     private AgentTurn requireTurn(UUID userId, UUID sessionId, UUID turnId) {

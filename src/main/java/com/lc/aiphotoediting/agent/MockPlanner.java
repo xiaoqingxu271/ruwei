@@ -21,7 +21,7 @@ public class MockPlanner implements Planner {
     private static final Pattern NUMBER = Pattern.compile("(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern RATIO = Pattern.compile("(\\d{1,2})\\s*:\\s*(\\d{1,2})");
     private static final List<String> FUTURE_WORDS = List.of(
-            "拆层", "消除", "营销", "生成", "海报");
+            "拆层", "营销", "生成", "海报");
 
     @Override
     public PlanResult plan(String goal, String brief) {
@@ -102,6 +102,20 @@ public class MockPlanner implements Planner {
                 && (fragment.contains("换成") || fragment.contains("改成")))) {
             return call("replace_background", Map.of("prompt", backgroundPrompt(fragment)));
         }
+        if (fragment.contains("消除") || fragment.contains("移除") || fragment.contains("擦除")) {
+            String what = regionPrompt(fragment, "消除", "移除", "擦除");
+            return what.isEmpty()
+                    ? call("erase_region", Map.of())
+                    : call("erase_region", Map.of("prompt", what));
+        }
+        if (!fragment.contains("文字")
+                && (fragment.contains("替换") || fragment.contains("换成")
+                || fragment.contains("改成"))) {
+            String what = regionPrompt(fragment, "替换成", "替换为", "换成", "改成", "替换");
+            if (!what.isEmpty()) {
+                return call("replace_region", Map.of("prompt", what));
+            }
+        }
         if (fragment.contains("扩图") || fragment.contains("扩展")) {
             Matcher matcher = RATIO.matcher(fragment);
             String ratio = matcher.find() ? matcher.group(1) + ":" + matcher.group(2) : "16:9";
@@ -125,6 +139,18 @@ public class MockPlanner implements Planner {
 
     private static ToolCall flip(String direction) {
         return call("flip_layer", Map.of("direction", direction));
+    }
+
+    private static String regionPrompt(String fragment, String... markers) {
+        for (String marker : markers) {
+            int index = fragment.indexOf(marker);
+            if (index < 0) {
+                continue;
+            }
+            String prompt = fragment.substring(index + marker.length()).strip();
+            return prompt.startsWith("成") ? prompt.substring(1).strip() : prompt;
+        }
+        return "";
     }
 
     private static String backgroundPrompt(String fragment) {
