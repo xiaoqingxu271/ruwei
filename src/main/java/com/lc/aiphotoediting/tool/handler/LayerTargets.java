@@ -5,6 +5,7 @@ import com.lc.aiphotoediting.canvas.LayerDocument;
 import com.lc.aiphotoediting.canvas.LayerKind;
 import com.lc.aiphotoediting.tool.ToolException;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -58,6 +59,51 @@ final class LayerTargets {
             throw new ToolException("没有可处理的图像图层");
         }
         return fallback;
+    }
+
+    /**
+     * 选区覆盖的最上层可见图像；没有交集时退回默认图层。
+     */
+    static Layer underMask(LayerDocument document, BufferedImage mask) {
+        int[] box = boundingBox(mask);
+        if (box == null) {
+            return topImage(document);
+        }
+        for (int index = document.layers().size() - 1; index >= 0; index--) {
+            Layer layer = document.layers().get(index);
+            if (layer.kind() != LayerKind.image || layer.assetId() == null
+                    || !Boolean.TRUE.equals(layer.visible())) {
+                continue;
+            }
+            double x = layer.transform().x();
+            double y = layer.transform().y();
+            double width = layer.width() * Math.abs(layer.transform().scaleX());
+            double height = layer.height() * Math.abs(layer.transform().scaleY());
+            if (box[2] > x && box[0] < x + width
+                    && box[3] > y && box[1] < y + height) {
+                return layer;
+            }
+        }
+        return topImage(document);
+    }
+
+    private static int[] boundingBox(BufferedImage mask) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int maxX = -1;
+        int maxY = -1;
+        for (int y = 0; y < mask.getHeight(); y++) {
+            for (int x = 0; x < mask.getWidth(); x++) {
+                if (mask.getRaster().getSample(x, y, 0) == 0) {
+                    continue;
+                }
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+        return maxX < 0 ? null : new int[]{minX, minY, maxX + 1, maxY + 1};
     }
 
     static Layer requireImage(Layer layer) {

@@ -31,7 +31,9 @@ public class ToolRegistry {
                 removeBackground(),
                 replaceBackground(),
                 expandCanvas(),
-                upscale())) {
+                upscale(),
+                eraseRegion(),
+                replaceRegion())) {
             registered.put(spec.name(), spec);
         }
         this.specs = Map.copyOf(registered);
@@ -261,6 +263,38 @@ public class ToolRegistry {
                 null, null, null, true, true, false);
     }
 
+    private static ToolSpec eraseRegion() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("layer_id", string(LAYER_DESCRIPTION));
+        properties.put("prompt", string("要消除的内容，可留空"));
+        properties.put("mask_asset_id", string("选区遮罩素材 id，界面自动携带"));
+        properties.put("revision", integer("提交选区时的画布修订号，界面自动携带"));
+        return new ToolSpec(
+                "erase_region",
+                "局部消除",
+                "消除物体并用周围内容自然填补。有选区时只改选区内；用 layer_id 点名图层时"
+                        + "改该层对应区域；两者都有取交集。没有选区时改整层。",
+                object(properties, List.of()),
+                java.util.Set.of("mask_asset_id", "revision"),
+                null, null, true, true, false);
+    }
+
+    private static ToolSpec replaceRegion() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("layer_id", string(LAYER_DESCRIPTION));
+        properties.put("prompt", string("选区内要改成什么，如「红色棉质衬衫」"));
+        properties.put("mask_asset_id", string("选区遮罩素材 id，界面自动携带"));
+        properties.put("revision", integer("提交选区时的画布修订号，界面自动携带"));
+        return new ToolSpec(
+                "replace_region",
+                "局部替换",
+                "按文字描述替换画面内容，改颜色、换材质都用它。有选区时只改选区内；"
+                        + "点名 layer_id 时改该层整层；两者都有取交集。只需描述要改成什么。",
+                object(properties, List.of("prompt")),
+                java.util.Set.of("mask_asset_id", "revision"),
+                null, null, true, true, false);
+    }
+
     private static Map<String, Object> object(Map<String, Object> properties,
                                               List<String> required) {
         Map<String, Object> schema = new LinkedHashMap<>();
@@ -297,6 +331,13 @@ public class ToolRegistry {
         value.put("description", description);
         value.put("minimum", minimum);
         value.put("maximum", maximum);
+        return value;
+    }
+
+    private static Map<String, Object> integer(String description) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("type", "integer");
+        value.put("description", description);
         return value;
     }
 

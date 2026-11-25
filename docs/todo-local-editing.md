@@ -99,14 +99,15 @@ Selection = {
 - [x] 测试：`MaskOpsTest`（形状、并集、裁切、合成、外扩）
 - [x] 与 M7.1 同一次提交：`feat: 选区接口与点选笔刷`
 
-## M7.3 局部消除与替换
+## M7.3 局部消除与替换 ✅
 
-- [ ] 注册 `erase_region` / `replace_region` 元数据（遮罩与 revision 对模型隐藏）
-- [ ] `EraseRegionHandler`：外扩 → 模型修复 → 只合成遮罩内
-- [ ] `ReplaceRegionHandler`：提示词模板 → 羽化合成
-- [ ] 图层 × 选区目标解析：点名图层 / 选区覆盖的最上层 / 空交集报错
-- [ ] 成功后清除选区
-- [ ] 测试：`RegionToolTest`（消除/替换/跨层/过期/空交集/选区外不变）
+- [x] 注册 `erase_region` / `replace_region` 元数据（遮罩与 revision 对模型隐藏）
+- [x] `EraseRegionHandler`：外扩 → 模型修复 → 只合成遮罩内
+- [x] `ReplaceRegionHandler`：提示词模板 → 羽化合成
+- [x] 图层 × 选区目标解析：点名图层 / 选区覆盖的最上层 / 空交集报错
+- [x] 成功后清除选区
+- [x] 测试：`RegionToolTest`（消除/替换/跨层/过期/空交集/选区外不变）
+- [x] 提交信息：`feat: 局部消除与替换工具`
 
 ## M7.4 Agent 接入与前端联调
 

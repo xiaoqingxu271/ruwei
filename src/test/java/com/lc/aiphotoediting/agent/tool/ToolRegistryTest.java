@@ -17,7 +17,8 @@ class ToolRegistryTest {
                 "move_layer", "scale_layer", "rotate_layer", "flip_layer",
                 "set_layer_opacity", "set_layer_visible", "set_layer_text",
                 "reorder_layer", "crop_canvas", "adjust_image", "remove_background",
-                "replace_background", "expand_canvas", "upscale_image");
+                "replace_background", "expand_canvas", "upscale_image",
+                "erase_region", "replace_region");
     }
 
     @Test
@@ -29,6 +30,10 @@ class ToolRegistryTest {
         assertThat(registry.specOf("replace_background").needsApproval()).isTrue();
         assertThat(registry.specOf("expand_canvas").needsApproval()).isTrue();
         assertThat(registry.specOf("upscale_image").needsApproval()).isFalse();
+        assertThat(registry.specOf("erase_region").queued()).isTrue();
+        assertThat(registry.specOf("replace_region").queued()).isTrue();
+        assertThat(registry.specOf("replace_region").agentHidden())
+                .contains("mask_asset_id", "revision");
         assertThat(registry.specOf("flip_layer").queued()).isFalse();
     }
 

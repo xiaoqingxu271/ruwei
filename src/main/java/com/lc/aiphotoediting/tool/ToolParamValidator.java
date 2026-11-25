@@ -48,7 +48,9 @@ public final class ToolParamValidator {
             Map.entry("vibrance", "自然饱和度"),
             Map.entry("sharpness", "锐化"),
             Map.entry("clarity", "清晰度"),
-            Map.entry("vignette", "晕影"));
+            Map.entry("vignette", "晕影"),
+            Map.entry("mask_asset_id", "选区"),
+            Map.entry("revision", "修订号"));
 
     private ToolParamValidator() {
     }
