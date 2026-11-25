@@ -1,6 +1,7 @@
 package com.lc.aiphotoediting.session;
 
 import com.lc.aiphotoediting.auth.User;
+import com.lc.aiphotoediting.session.dto.HistoryOut;
 import com.lc.aiphotoediting.session.dto.SessionCreateIn;
 import com.lc.aiphotoediting.session.dto.SessionDetailOut;
 import com.lc.aiphotoediting.session.dto.SessionOut;
@@ -59,5 +60,29 @@ public class SessionController {
             @Valid @RequestBody SessionPatchIn input
     ) {
         return sessions.patch(user.getId(), sessionId, input);
+    }
+
+    @GetMapping("/{sessionId}/history")
+    public List<HistoryOut> history(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID sessionId
+    ) {
+        return sessions.history(user.getId(), sessionId);
+    }
+
+    @PostMapping("/{sessionId}/undo")
+    public SessionDetailOut undo(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID sessionId
+    ) {
+        return sessions.undo(user.getId(), sessionId);
+    }
+
+    @PostMapping("/{sessionId}/redo")
+    public SessionDetailOut redo(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID sessionId
+    ) {
+        return sessions.redo(user.getId(), sessionId);
     }
 }

@@ -175,6 +175,154 @@ class SessionControllerTest {
     }
 
     @Test
+    void switchingCurrentBumpsRevisionAndRecordsHistory() throws Exception {
+        Cookie session = register();
+        String first = upload(session, png(640, 480));
+        String second = upload(session, png(800, 600));
+        String sessionId = createSession(session, first, second);
+
+        mvc.perform(patch("/api/sessions/" + sessionId)
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"current_asset_id\":\"" + second + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.current_asset_id").value(second))
+                .andExpect(jsonPath("$.document.width").value(800))
+                .andExpect(jsonPath("$.document.layers[0].asset_id").value(second))
+                .andExpect(jsonPath("$.can_undo").value(true))
+                .andExpect(jsonPath("$.can_redo").value(false))
+                .andExpect(jsonPath("$.previous_document.width").value(640));
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/history").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].seq").value(2))
+                .andExpect(jsonPath("$[0].action").value("switch_current"))
+                .andExpect(jsonPath("$[0].params.before.document.width").value(640))
+                .andExpect(jsonPath("$[0].result.document.width").value(800))
+                .andExpect(jsonPath("$[1].seq").value(1))
+                .andExpect(jsonPath("$[1].action").value("create_session"));
+    }
+
+    @Test
+    void undoAndRedoRestoreCanvas() throws Exception {
+        Cookie session = register();
+        String first = upload(session, png(640, 480));
+        String second = upload(session, png(800, 600));
+        String sessionId = createSession(session, first, second);
+        mvc.perform(patch("/api/sessions/" + sessionId)
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"current_asset_id\":\"" + second + "\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/undo").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.current_asset_id").value(first))
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.document.width").value(640))
+                .andExpect(jsonPath("$.can_undo").value(false))
+                .andExpect(jsonPath("$.can_redo").value(true));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/redo").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.current_asset_id").value(second))
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.document.width").value(800))
+                .andExpect(jsonPath("$.can_undo").value(true))
+                .andExpect(jsonPath("$.can_redo").value(false));
+    }
+
+    @Test
+    void newEditAfterUndoTruncatesRedoBranch() throws Exception {
+        Cookie session = register();
+        String first = upload(session, png(640, 480));
+        String second = upload(session, png(800, 600));
+        String sessionId = createSession(session, first, second);
+        mvc.perform(patch("/api/sessions/" + sessionId)
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"current_asset_id\":\"" + second + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/sessions/" + sessionId + "/undo").cookie(session))
+                .andExpect(status().isOk());
+
+        mvc.perform(patch("/api/sessions/" + sessionId)
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"current_asset_id\":\"" + second + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.can_undo").value(true))
+                .andExpect(jsonPath("$.can_redo").value(false));
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/history").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].seq").value(2));
+    }
+
+    @Test
+    void undoAndRedoWithoutHistoryConflict() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(64, 64));
+        String sessionId = createSession(session, assetId);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/undo").cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("没有可撤销的操作"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/redo").cookie(session))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("没有可重做的操作"));
+    }
+
+    @Test
+    void keepsOnlyTwentyNewestHistoryEntries() throws Exception {
+        Cookie session = register();
+        String first = upload(session, png(64, 64));
+        String second = upload(session, png(80, 80));
+        String sessionId = createSession(session, first, second);
+
+        String target = second;
+        for (int i = 0; i < 22; i++) {
+            mvc.perform(patch("/api/sessions/" + sessionId)
+                            .cookie(session)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"current_asset_id\":\"" + target + "\"}"))
+                    .andExpect(status().isOk());
+            target = target.equals(second) ? first : second;
+        }
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/history").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(20)))
+                .andExpect(jsonPath("$[0].seq").value(23))
+                .andExpect(jsonPath("$[19].seq").value(4));
+    }
+
+    private String createSession(Cookie session, String currentAssetId, String... extraAssetIds)
+            throws Exception {
+        StringBuilder ids = new StringBuilder();
+        for (String id : extraAssetIds) {
+            if (ids.length() > 0) {
+                ids.append(',');
+            }
+            ids.append('"').append(id).append('"');
+        }
+        MvcResult created = mvc.perform(post("/api/sessions")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"current_asset_id":"%s","asset_ids":[%s]}
+                                """.formatted(currentAssetId, ids)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+    }
+
+    @Test
     void requiresLogin() throws Exception {
         mvc.perform(post("/api/sessions")
                         .contentType(MediaType.APPLICATION_JSON)

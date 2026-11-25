@@ -5,7 +5,9 @@ import com.lc.aiphotoediting.asset.AssetNotFoundException;
 import com.lc.aiphotoediting.asset.AssetService;
 import com.lc.aiphotoediting.asset.dto.AssetOut;
 import com.lc.aiphotoediting.canvas.DocumentFactory;
+import com.lc.aiphotoediting.canvas.Layer;
 import com.lc.aiphotoediting.canvas.LayerDocument;
+import com.lc.aiphotoediting.session.dto.HistoryOut;
 import com.lc.aiphotoediting.session.dto.SessionCreateIn;
 import com.lc.aiphotoediting.session.dto.SessionDetailOut;
 import com.lc.aiphotoediting.session.dto.SessionOut;
@@ -17,6 +19,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +29,7 @@ import java.util.UUID;
 public class SessionService {
 
     private static final String DEFAULT_TITLE = "未命名会话";
+    private static final int HISTORY_LIMIT = 20;
 
     private final EditSessionRepository sessions;
     private final SessionAssetRepository sessionAssets;
@@ -76,15 +80,12 @@ public class SessionService {
                     UUID.randomUUID(), session.getId(), wall.get(position).getId(), position));
         }
 
+        Map<String, Object> result = new LinkedHashMap<>(snapshot(session));
+        result.put("asset_id", current.getId().toString());
         histories.save(new EditHistory(
-                UUID.randomUUID(),
-                session.getId(),
-                1,
-                "create_session",
-                Map.of(),
-                Map.of("asset_ids", wall.stream().map(Asset::getId).map(UUID::toString).toList())));
+                UUID.randomUUID(), session.getId(), 1, "create_session", Map.of(), result));
 
-        return detail(session, document, null);
+        return detail(session);
     }
 
     @Transactional(readOnly = true)
@@ -96,8 +97,15 @@ public class SessionService {
 
     @Transactional(readOnly = true)
     public SessionDetailOut detail(UUID userId, UUID sessionId) {
+        return detail(requireSession(sessionId, userId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<HistoryOut> history(UUID userId, UUID sessionId) {
         EditSession session = requireSession(sessionId, userId);
-        return detail(session, toDocument(session), null);
+        return histories.findBySessionIdOrderBySeqDesc(session.getId()).stream()
+                .map(HistoryOut::from)
+                .toList();
     }
 
     @Transactional
@@ -106,29 +114,171 @@ public class SessionService {
         if (input.title() != null) {
             session.setTitle(input.title());
         }
-        if (input.currentAssetId() != null
-                && !input.currentAssetId().equals(session.getCurrentAssetId())) {
+        if (input.currentAssetId() != null) {
             Asset asset = requireAsset(input.currentAssetId(), userId);
-            session.switchCurrent(asset.getId(), toJson(DocumentFactory.of(asset)));
-            if (sessionAssets.findBySessionIdAndAssetId(sessionId, asset.getId()).isEmpty()) {
-                sessionAssets.save(new SessionAsset(
-                        UUID.randomUUID(), sessionId, asset.getId(),
-                        (int) sessionAssets.countBySessionId(sessionId)));
-            }
+            switchCurrent(session, asset);
         }
-        return detail(session, toDocument(session), null);
+        return detail(sessions.save(session));
     }
 
-    private SessionDetailOut detail(EditSession session, LayerDocument document,
-                                    LayerDocument previousDocument) {
-        List<AssetOut> assets = wall(session);
+    @Transactional
+    public SessionDetailOut undo(UUID userId, UUID sessionId) {
+        EditSession session = requireSession(sessionId, userId);
+        if (session.getHistorySeq() <= 1) {
+            throw new CannotUndoException();
+        }
+        EditHistory entry = histories.findBySessionIdAndSeq(session.getId(), session.getHistorySeq())
+                .orElseThrow(CannotUndoException::new);
+        Map<String, Object> before = asMap(entry.getParams().get("before"));
+        restore(session, before, new CannotUndoException());
+        session.setHistorySeq(session.getHistorySeq() - 1);
+        return detail(sessions.save(session));
+    }
+
+    @Transactional
+    public SessionDetailOut redo(UUID userId, UUID sessionId) {
+        EditSession session = requireSession(sessionId, userId);
+        EditHistory entry = histories
+                .findBySessionIdAndSeq(session.getId(), session.getHistorySeq() + 1)
+                .orElseThrow(CannotRedoException::new);
+        restore(session, entry.getResult(), new CannotRedoException());
+        session.setHistorySeq(session.getHistorySeq() + 1);
+        return detail(sessions.save(session));
+    }
+
+    private SessionDetailOut detail(EditSession session) {
         return SessionDetailOut.of(
                 session,
-                document,
-                previousDocument,
-                assets,
+                toDocument(session),
+                previousDocument(session),
+                wall(session),
                 session.getHistorySeq() > 1,
-                false);
+                canRedo(session));
+    }
+
+    private boolean canRedo(EditSession session) {
+        return histories.findFirstBySessionIdOrderBySeqDesc(session.getId())
+                .map(entry -> entry.getSeq() > session.getHistorySeq())
+                .orElse(false);
+    }
+
+    private LayerDocument previousDocument(EditSession session) {
+        if (session.getHistorySeq() <= 1) {
+            return null;
+        }
+        return histories.findBySessionIdAndSeq(session.getId(), session.getHistorySeq())
+                .map(EditHistory::getParams)
+                .map(params -> params.get("before"))
+                .map(SessionService::asMap)
+                .map(before -> before.get("document"))
+                .map(raw -> objectMapper.convertValue(raw, LayerDocument.class))
+                .orElse(null);
+    }
+
+    /**
+     * 切换当前图：优先恢复该图上次在画布上的文档；画布被裁剪过或从未出现过则重建。
+     */
+    private void switchCurrent(EditSession session, Asset asset) {
+        LayerDocument current = toDocument(session);
+        if (asset.getId().equals(session.getCurrentAssetId())) {
+            if (!croppedBase(current, asset)) {
+                return;
+            }
+            applyEdit(session, "switch_current", current, asset, Map.of(), true);
+            return;
+        }
+
+        LayerDocument target = lastDocumentFor(session, asset.getId());
+        if (target == null || croppedBase(target, asset)) {
+            target = DocumentFactory.of(asset);
+        }
+        applyEdit(session, "switch_current", target, asset, Map.of(), true);
+    }
+
+    /**
+     * 一次可撤销编辑：截断重做分支、写 before/result 快照、限制历史条数。
+     */
+    private void applyEdit(EditSession session, String action, LayerDocument document,
+                           Asset current, Map<String, Object> result, boolean bumpRevision) {
+        Map<String, Object> before = snapshot(session);
+        Map<String, Object> nextDocument = toJson(document);
+        int nextRevision = bumpRevision ? session.getRevision() + 1 : session.getRevision();
+
+        histories.deleteBySessionIdAndSeqGreaterThan(session.getId(), session.getHistorySeq());
+        histories.flush();
+
+        session.applyState(nextDocument, current.getId(), nextRevision);
+        int seq = session.getHistorySeq() + 1;
+
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("before", before);
+        Map<String, Object> storedResult = new LinkedHashMap<>(result);
+        storedResult.put("document", nextDocument);
+        storedResult.put("current_asset_id", current.getId().toString());
+        storedResult.put("revision", nextRevision);
+
+        histories.save(new EditHistory(
+                UUID.randomUUID(), session.getId(), seq, action, params, storedResult));
+        histories.deleteBySessionIdAndSeqLessThanEqual(session.getId(), seq - HISTORY_LIMIT);
+        session.setHistorySeq(seq);
+    }
+
+    private Map<String, Object> snapshot(EditSession session) {
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("document", session.getDocument());
+        state.put("current_asset_id", session.getCurrentAssetId().toString());
+        state.put("revision", session.getRevision());
+        return state;
+    }
+
+    private void restore(EditSession session, Map<String, Object> state, RuntimeException failure) {
+        Object document = state.get("document");
+        Object current = state.get("current_asset_id");
+        Object revision = state.get("revision");
+        if (document == null || current == null || !(revision instanceof Number number)) {
+            throw failure;
+        }
+        session.applyState(
+                asMap(document),
+                UUID.fromString(current.toString()),
+                number.intValue());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object raw) {
+        return raw instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
+    }
+
+    private LayerDocument lastDocumentFor(EditSession session, UUID assetId) {
+        for (EditHistory entry : histories.findBySessionIdOrderBySeqDesc(session.getId())) {
+            LayerDocument found = documentFor(entry.getResult(), assetId);
+            if (found == null) {
+                found = documentFor(asMap(entry.getParams().get("before")), assetId);
+            }
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private LayerDocument documentFor(Map<String, Object> state, UUID assetId) {
+        if (state == null || !assetId.toString().equals(String.valueOf(state.get("current_asset_id")))) {
+            return null;
+        }
+        Object document = state.get("document");
+        return document == null ? null : objectMapper.convertValue(document, LayerDocument.class);
+    }
+
+    private static boolean croppedBase(LayerDocument document, Asset asset) {
+        if (document.layers().size() != 1) {
+            return false;
+        }
+        Layer layer = document.layers().get(0);
+        if (layer.assetId() == null || !layer.assetId().equals(asset.getId())) {
+            return false;
+        }
+        return document.width() < asset.getWidth() || document.height() < asset.getHeight();
     }
 
     private List<AssetOut> wall(EditSession session) {

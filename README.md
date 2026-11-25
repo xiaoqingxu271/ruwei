@@ -165,12 +165,16 @@ app.image.agnes.api-key=你的 Key
 | GET | `/api/sessions` | 当前用户的会话列表（按更新时间倒序） | 200 |
 | GET | `/api/sessions/{id}` | 会话详情：文档、图片墙、上一版文档、撤销/重做可用性 | 200 / 404 |
 | PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 |
+| GET | `/api/sessions/{id}/history` | 最近 20 条编辑记录（倒序） | 200 / 404 |
+| POST | `/api/sessions/{id}/undo` | 撤销到上一步的 `before` 快照 | 200 / 404 / 409 |
+| POST | `/api/sessions/{id}/redo` | 重做到下一步的 `result` 快照 | 200 / 404 / 409 |
 
 - 创建请求：`current_asset_id`（必填，自己的素材）、`asset_ids`（可选，图片墙顺序）、`title`（默认「未命名会话」）
 - 文档结构：`{width, height, layers}`；图层字段 `id/kind/name/width/height/asset_id/transform/opacity/visible/locked/source_hash/text/font_size/fill`
 - 新建会话时由素材生成一张锁定的底图图层；图片墙按显式 `position` 排序，当前图固定在最前
-- 文档以 JSON 存在 `edit_sessions.document`；`revision` 在切换当前图时递增
-- 历史表 `edit_history` 已建，撤销/重做与 revision 细化在 M4.2 接入
+- 切换当前图会恢复该图上次的画布；如果画布被裁剪过或从未出现过，则按素材原生尺寸重建
+- 每次可撤销编辑写一条 `edit_history`（`params.before` / `result`），只保留最近 20 条；`revision` 随编辑递增，撤销/重做恢复快照里的 revision
+- 撤销/重做不可用时返回 409「没有可撤销/重做的操作」；新编辑会删除 `seq > history_seq` 的重做分支
 
 ## 测试
 
@@ -209,5 +213,6 @@ app.image.agnes.api-key=你的 Key
 - [x] 图生图与放大接口（异步任务、产物入库、真实 Agnes 图生图验证）
 - [x] 画布文档模型（`LayerDocument / Layer / Transform`）与素材建初始文档
 - [x] Flyway `edit_sessions`、`session_assets`、`edit_history` + 会话创建/列表/详情/改标题
+- [x] 编辑历史（保留 20 条）、撤销/重做、重做分支截断与 revision 快照
 
-后续章节（撤销重做、前端画布、Agent、工具、选区、拆层、部署）按教程继续。
+后续章节（前端画布、会话工具、Agent、选区、拆层、部署）按教程继续。

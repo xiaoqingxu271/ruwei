@@ -98,10 +98,10 @@ public class EditSession {
         return currentAssetId;
     }
 
-    public void switchCurrent(UUID currentAssetId, Map<String, Object> document) {
-        this.currentAssetId = currentAssetId;
+    public void applyState(Map<String, Object> document, UUID currentAssetId, int revision) {
         this.document = document;
-        this.revision++;
+        this.currentAssetId = currentAssetId;
+        this.revision = revision;
     }
 
     public int getRevision() {
@@ -110,6 +110,10 @@ public class EditSession {
 
     public int getHistorySeq() {
         return historySeq;
+    }
+
+    public void setHistorySeq(int historySeq) {
+        this.historySeq = historySeq;
     }
 
     public Map<String, Object> getDocument() {

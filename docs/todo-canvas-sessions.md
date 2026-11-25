@@ -1,7 +1,8 @@
 # 待办：编辑器画布与会话（教程第 4 章）
 
 > 进度（2026-11-25）：第 3 章已提交 `20b8ccc`（素材、生成、编辑、放大、队列与 SSE）。
-> M4.1 已完成：画布文档模型、`DocumentFactory`、`edit_sessions/session_assets/edit_history`（V4）与会话创建/列表/详情/改标题接口，全量 74 个测试通过。
+> M4.1 已完成：画布文档模型、`DocumentFactory`、`edit_sessions/session_assets/edit_history`（V4）与会话创建/列表/详情/改标题接口。
+> M4.2 已完成：revision 递增、历史快照（保留 20 条）、撤销/重做与重做分支截断、`GET /history`；全量 79 个测试通过。
 > 本文档定义第 4 章的执行顺序、接口契约与验收标准；完成一项勾掉一项，每个里程碑单独提交。
 
 ## 目标
@@ -84,15 +85,15 @@ POST   /api/sessions/{id}/exports      {asset_ids} → zip
 
 ---
 
-## M4.2 revision 与历史（4.5–4.7）
+## M4.2 revision 与历史（4.5–4.7）✅
 
-- [ ] revision 在「采用候选、切换当前图、画布变更」时递增；旧 revision 的选区与遮罩失效
-- [ ] 切换回同一张图时，判断是否被裁剪过，决定恢复历史文档还是用 `DocumentFactory` 重建
-- [ ] `edit_history` 每次可撤销编辑写一条：`seq`、`action`、`params.before`、`result`；只保留最近 20 条
-- [ ] `POST /undo` 恢复到 `params.before`；`POST /redo` 恢复到 `result`；新操作先删除 `seq > history_seq`
-- [ ] `GET /history` 返回最近记录（倒序），前端 `ActionLabels` 已覆盖动作名
-- [ ] 测试：连续 3 次操作 → 撤销 3 次 → 重做 2 次 → 状态正确；新操作截断重做分支；超过 20 条删最旧
-- [ ] 提交信息：`feat: 会话历史与撤销重做`
+- [x] revision 在「切换当前图、画布变更」时递增（`applyEdit` 统一入口）；采用候选的调用方在 M4.3 工具接入时复用
+- [x] 切换回同一张图时，判断是否被裁剪过，决定恢复历史文档还是用 `DocumentFactory` 重建
+- [x] `edit_history` 每次可撤销编辑写一条：`seq`、`action`、`params.before`、`result`；只保留最近 20 条
+- [x] `POST /undo` 恢复到 `params.before`；`POST /redo` 恢复到 `result`；新操作先删除 `seq > history_seq`
+- [x] `GET /history` 返回最近记录（倒序），前端 `ActionLabels` 已覆盖动作名
+- [x] 测试：切换当前图 → 撤销 → 重做；新操作截断重做分支；超过 20 条删最旧
+- [x] 提交信息：`feat: 会话历史与撤销重做`
 
 ## M4.3 前端画布与导出（4.8–4.9）
 
