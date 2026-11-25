@@ -5,11 +5,14 @@ import com.lc.aiphotoediting.asset.FileTooLargeException;
 import com.lc.aiphotoediting.asset.ImageRejectedException;
 import com.lc.aiphotoediting.auth.InvalidCredentialsException;
 import com.lc.aiphotoediting.auth.UsernameTakenException;
+import com.lc.aiphotoediting.canvas.CanvasToolException;
 import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.session.CannotRedoException;
 import com.lc.aiphotoediting.session.CannotUndoException;
+import com.lc.aiphotoediting.session.ExportRejectedException;
 import com.lc.aiphotoediting.session.SessionNotFoundException;
+import com.lc.aiphotoediting.session.UnknownToolException;
 import com.lc.aiphotoediting.storage.StorageException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -113,9 +116,27 @@ public class GlobalExceptionHandler {
         return new ErrorResponse(exception.getMessage());
     }
 
+    @ExceptionHandler(UnknownToolException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse unknownTool(UnknownToolException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(CanvasToolException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ErrorResponse canvasToolRejected(CanvasToolException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
     @ExceptionHandler(CannotUndoException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse cannotUndo(CannotUndoException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(ExportRejectedException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ErrorResponse exportRejected(ExportRejectedException exception) {
         return new ErrorResponse(exception.getMessage());
     }
 

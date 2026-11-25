@@ -2,7 +2,8 @@
 
 > 进度（2026-11-25）：第 3 章已提交 `20b8ccc`（素材、生成、编辑、放大、队列与 SSE）。
 > M4.1 已完成：画布文档模型、`DocumentFactory`、`edit_sessions/session_assets/edit_history`（V4）与会话创建/列表/详情/改标题接口。
-> M4.2 已完成：revision 递增、历史快照（保留 20 条）、撤销/重做与重做分支截断、`GET /history`；全量 79 个测试通过。
+> M4.2 已完成：revision 递增、历史快照（保留 20 条）、撤销/重做与重做分支截断、`GET /history`。
+> M4.3 已完成：9 个画布工具、`POST /exports`（画布合成 / 指定素材 + manifest）、前端编辑器与导出页联调。
 > 本文档定义第 4 章的执行顺序、接口契约与验收标准；完成一项勾掉一项，每个里程碑单独提交。
 
 ## 目标
@@ -95,14 +96,15 @@ POST   /api/sessions/{id}/exports      {asset_ids} → zip
 - [x] 测试：切换当前图 → 撤销 → 重做；新操作截断重做分支；超过 20 条删最旧
 - [x] 提交信息：`feat: 会话历史与撤销重做`
 
-## M4.3 前端画布与导出（4.8–4.9）
+## M4.3 前端画布与导出（4.8–4.9）✅
 
-- [ ] `EditorPage` 接上会话列表/详情/工具调用/撤销重做/图片墙
-- [ ] `CanvasStage` 视口缩放平移、图层合成、绕中心旋转、透明度、前后对比滑杆
-- [ ] 拖拽/缩放/旋转回填 `move_layer / scale_layer / rotate_layer`，带节流与乐观更新
-- [ ] 导出 `POST /api/sessions/{id}/exports`：zip 内为图片 + `manifest.json`；文件名走 `Content-Disposition`
-- [ ] 测试：前端构建通过；导出 zip 能解开且图片数量/尺寸正确
-- [ ] 提交信息：`feat: 编辑器画布联调与导出打包`
+- [x] `EditorPage` 接上会话列表/详情/工具调用/撤销重做/图片墙（前端已存在，后端按契约补齐）
+- [x] `CanvasStage` 视口缩放平移、图层合成、绕中心旋转、透明度、前后对比滑杆（前端既有能力，浏览器联调通过）
+- [x] 拖拽/缩放/旋转回填 `move_layer / scale_layer / rotate_layer`，节流与乐观更新在 `useSessionTools` 中完成
+- [x] 后端工具接口：9 个纯文档工具，同步写 `edit_history`；`layer_id: null` 按未传处理（修复前端未选中图层时的 500）
+- [x] 导出 `POST /api/sessions/{id}/exports`：`asset_ids` 为空时 Java2D 合成当前画布，否则打包会话内素材；zip 含 `manifest.json`，文件名走 `Content-Disposition`
+- [x] 测试：前端 `npm run build` 通过；导出 zip 可解开且尺寸正确（裁剪后 320×240）；浏览器验证翻转 → 刷新 → 撤销 → 重做 → 导出下载
+- [x] 提交信息：`feat: 编辑器画布联调与导出打包`
 
 ## 交付顺序
 

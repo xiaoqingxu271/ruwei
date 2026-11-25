@@ -166,8 +166,10 @@ app.image.agnes.api-key=你的 Key
 | GET | `/api/sessions/{id}` | 会话详情：文档、图片墙、上一版文档、撤销/重做可用性 | 200 / 404 |
 | PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 |
 | GET | `/api/sessions/{id}/history` | 最近 20 条编辑记录（倒序） | 200 / 404 |
+| POST | `/api/sessions/{id}/tools` | 画布工具（移动、缩放、旋转、翻转、透明度、显隐、文字、排序、裁剪） | 202 / 404 / 422 |
 | POST | `/api/sessions/{id}/undo` | 撤销到上一步的 `before` 快照 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/redo` | 重做到下一步的 `result` 快照 | 200 / 404 / 409 |
+| POST | `/api/sessions/{id}/exports` | 导出 zip：当前画布合成图或指定素材 + `manifest.json` | 200 / 404 / 422 |
 
 - 创建请求：`current_asset_id`（必填，自己的素材）、`asset_ids`（可选，图片墙顺序）、`title`（默认「未命名会话」）
 - 文档结构：`{width, height, layers}`；图层字段 `id/kind/name/width/height/asset_id/transform/opacity/visible/locked/source_hash/text/font_size/fill`
@@ -175,6 +177,9 @@ app.image.agnes.api-key=你的 Key
 - 切换当前图会恢复该图上次的画布；如果画布被裁剪过或从未出现过，则按素材原生尺寸重建
 - 每次可撤销编辑写一条 `edit_history`（`params.before` / `result`），只保留最近 20 条；`revision` 随编辑递增，撤销/重做恢复快照里的 revision
 - 撤销/重做不可用时返回 409「没有可撤销/重做的操作」；新编辑会删除 `seq > history_seq` 的重做分支
+- 工具请求 `{tool, params}` 同步修改文档并写入历史；`layer_id` 缺省时作用于最上层可见图像层，值为 `null` 视同未传
+- 导出请求 `{asset_ids}` 为空时用 Java2D 合成当前画布（PNG）；否则按顺序打包会话内素材。文件名走 `Content-Disposition`，zip 内含 `manifest.json`（标题、会话、条目尺寸与比例）
+- 会话内指定素材导出时，越权或不在图片墙中的素材返回 422「素材不在该会话中」
 
 ## 测试
 
@@ -214,5 +219,7 @@ app.image.agnes.api-key=你的 Key
 - [x] 画布文档模型（`LayerDocument / Layer / Transform`）与素材建初始文档
 - [x] Flyway `edit_sessions`、`session_assets`、`edit_history` + 会话创建/列表/详情/改标题
 - [x] 编辑历史（保留 20 条）、撤销/重做、重做分支截断与 revision 快照
+- [x] 画布工具接口（9 个纯文档工具）与前端 `EditorPage` 联调
+- [x] 导出打包（画布合成 / 指定素材 + manifest），前端导出页可直接下载
 
-后续章节（前端画布、会话工具、Agent、选区、拆层、部署）按教程继续。
+后续章节（Agent、选区、拆层、部署）按教程继续。

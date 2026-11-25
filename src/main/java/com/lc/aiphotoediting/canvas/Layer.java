@@ -29,4 +29,29 @@ public record Layer(
         visible = visible == null || visible;
         locked = locked != null && locked;
     }
+
+    public Layer withTransform(Transform value) {
+        return new Layer(id, kind, name, width, height, assetId, value,
+                opacity, visible, locked, sourceHash, text, fontSize, fill);
+    }
+
+    public Layer withOpacity(Double value) {
+        return new Layer(id, kind, name, width, height, assetId, transform,
+                value, visible, locked, sourceHash, text, fontSize, fill);
+    }
+
+    public Layer withVisible(Boolean value) {
+        return new Layer(id, kind, name, width, height, assetId, transform,
+                opacity, value, locked, sourceHash, text, fontSize, fill);
+    }
+
+    public Layer withText(String value, Integer size, String color) {
+        return new Layer(id, kind, name, width, height, assetId, transform,
+                opacity, visible, locked, sourceHash, value, size, color);
+    }
+
+    public Layer withName(String value) {
+        return new Layer(id, kind, value, width, height, assetId, transform,
+                opacity, visible, locked, sourceHash, text, fontSize, fill);
+    }
 }

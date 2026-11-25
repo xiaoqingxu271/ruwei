@@ -101,6 +101,19 @@ public class SessionService {
     }
 
     @Transactional(readOnly = true)
+    public LayerDocument document(UUID userId, UUID sessionId) {
+        return toDocument(requireSession(sessionId, userId));
+    }
+
+    @Transactional
+    public SessionDetailOut applyToolDocument(UUID userId, UUID sessionId, String action,
+                                             Map<String, Object> params, LayerDocument document) {
+        EditSession session = requireSession(sessionId, userId);
+        applyEdit(session, action, document, session.getCurrentAssetId(), params, Map.of(), true);
+        return detail(sessions.save(session));
+    }
+
+    @Transactional(readOnly = true)
     public List<HistoryOut> history(UUID userId, UUID sessionId) {
         EditSession session = requireSession(sessionId, userId);
         return histories.findBySessionIdOrderBySeqDesc(session.getId()).stream()
@@ -184,7 +197,7 @@ public class SessionService {
             if (!croppedBase(current, asset)) {
                 return;
             }
-            applyEdit(session, "switch_current", current, asset, Map.of(), true);
+            applyEdit(session, "switch_current", current, asset.getId(), Map.of(), Map.of(), true);
             return;
         }
 
@@ -192,29 +205,34 @@ public class SessionService {
         if (target == null || croppedBase(target, asset)) {
             target = DocumentFactory.of(asset);
         }
-        applyEdit(session, "switch_current", target, asset, Map.of(), true);
+        applyEdit(session, "switch_current", target, asset.getId(), Map.of(), Map.of(), true);
     }
 
     /**
      * 一次可撤销编辑：截断重做分支、写 before/result 快照、限制历史条数。
      */
     private void applyEdit(EditSession session, String action, LayerDocument document,
-                           Asset current, Map<String, Object> result, boolean bumpRevision) {
+                           UUID currentAssetId, Map<String, Object> extraParams,
+                           Map<String, Object> result, boolean bumpRevision) {
         Map<String, Object> before = snapshot(session);
         Map<String, Object> nextDocument = toJson(document);
+        boolean currentChanged = !currentAssetId.equals(session.getCurrentAssetId());
+        if (!currentChanged && nextDocument.equals(session.getDocument())) {
+            return;
+        }
         int nextRevision = bumpRevision ? session.getRevision() + 1 : session.getRevision();
 
         histories.deleteBySessionIdAndSeqGreaterThan(session.getId(), session.getHistorySeq());
         histories.flush();
 
-        session.applyState(nextDocument, current.getId(), nextRevision);
+        session.applyState(nextDocument, currentAssetId, nextRevision);
         int seq = session.getHistorySeq() + 1;
 
-        Map<String, Object> params = new LinkedHashMap<>();
+        Map<String, Object> params = new LinkedHashMap<>(extraParams);
         params.put("before", before);
         Map<String, Object> storedResult = new LinkedHashMap<>(result);
         storedResult.put("document", nextDocument);
-        storedResult.put("current_asset_id", current.getId().toString());
+        storedResult.put("current_asset_id", currentAssetId.toString());
         storedResult.put("revision", nextRevision);
 
         histories.save(new EditHistory(
@@ -289,7 +307,16 @@ public class SessionService {
                 .toList();
     }
 
-    private EditSession requireSession(UUID sessionId, UUID userId) {
+    @Transactional(readOnly = true)
+    List<Asset> wallAssets(UUID userId, UUID sessionId) {
+        EditSession session = requireSession(sessionId, userId);
+        return sessionAssets.findBySessionIdOrderByPositionAsc(session.getId()).stream()
+                .map(item -> assets.findForUser(item.getAssetId(), userId))
+                .flatMap(java.util.Optional::stream)
+                .toList();
+    }
+
+    EditSession requireSession(UUID sessionId, UUID userId) {
         return sessions.findByIdAndUserId(sessionId, userId)
                 .orElseThrow(SessionNotFoundException::new);
     }

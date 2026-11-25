@@ -18,9 +18,12 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.Map;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -320,6 +323,193 @@ class SessionControllerTest {
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+    }
+
+    @Test
+    void invokesLayerToolAndRecordsHistory() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(640, 480));
+        String sessionId = createSession(session, assetId);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tool":"move_layer","params":{"x":10,"y":20}}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.run.status").value("succeeded"))
+                .andExpect(jsonPath("$.run.progress").value(100))
+                .andExpect(jsonPath("$.session.revision").value(2))
+                .andExpect(jsonPath("$.session.document.layers[0].transform.x").value(10))
+                .andExpect(jsonPath("$.session.document.layers[0].transform.y").value(20))
+                .andExpect(jsonPath("$.session.can_undo").value(true));
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/history").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].seq").value(2))
+                .andExpect(jsonPath("$[0].action").value("move_layer"))
+                .andExpect(jsonPath("$[0].result.document.layers[0].transform.x").value(10));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/undo").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.document.layers[0].transform.x").value(0))
+                .andExpect(jsonPath("$.revision").value(1));
+    }
+
+    @Test
+    void cropsCanvasThroughSessionTool() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(640, 480));
+        String sessionId = createSession(session, assetId);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tool":"crop_canvas","params":{"rect":
+                                  {"x":0.25,"y":0.25,"width":0.5,"height":0.5}}}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.session.document.width").value(320))
+                .andExpect(jsonPath("$.session.document.height").value(240))
+                .andExpect(jsonPath("$.session.document.layers[0].transform.x").value(-160))
+                .andExpect(jsonPath("$.session.document.layers[0].transform.y").value(-120));
+    }
+
+    @Test
+    void ignoresNullToolParams() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(640, 480));
+        String sessionId = createSession(session, assetId);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tool":"flip_layer","params":
+                                  {"layer_id":null,"direction":"horizontal"}}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.session.document.layers[0].transform.scale_x").value(-1.0))
+                .andExpect(jsonPath("$.session.can_undo").value(true));
+    }
+
+    @Test
+    void rejectsUnknownToolAndInvalidParams() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(640, 480));
+        String sessionId = createSession(session, assetId);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tool\":\"nope\",\"params\":{}}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("未知的工具：nope"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tool\":\"move_layer\",\"params\":{}}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("需要坐标或位移"));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tool\":\"move_layer\",\"params\":{\"layer_id\":\"missing\",\"x\":1}}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("图层不存在：missing"));
+    }
+
+    @Test
+    void exportsCurrentCanvasAndManifest() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(640, 480));
+        String sessionId = createSession(session, assetId);
+
+        byte[] zip = export(session, sessionId, "{\"asset_ids\":[]}");
+        Map<String, byte[]> entries = unzip(zip);
+
+        assertThat(entries).containsKey("manifest.json");
+        String manifest = new String(entries.get("manifest.json"), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(manifest).contains("\"title\"").contains("\"session_id\"").contains("\"items\"");
+        String imageName = entries.keySet().stream()
+                .filter(name -> name.startsWith("images/"))
+                .findFirst()
+                .orElseThrow();
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(entries.get(imageName)));
+        assertThat(image.getWidth()).isEqualTo(640);
+        assertThat(image.getHeight()).isEqualTo(480);
+    }
+
+    @Test
+    void exportsCanvasAfterCrop() throws Exception {
+        Cookie session = register();
+        String assetId = upload(session, png(640, 480));
+        String sessionId = createSession(session, assetId);
+        mvc.perform(post("/api/sessions/" + sessionId + "/tools")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tool":"crop_canvas","params":{"rect":
+                                  {"x":0.25,"y":0.25,"width":0.5,"height":0.5}}}
+                                """))
+                .andExpect(status().isAccepted());
+
+        Map<String, byte[]> entries = unzip(export(session, sessionId, "{\"asset_ids\":[]}"));
+        String imageName = entries.keySet().stream()
+                .filter(name -> name.startsWith("images/"))
+                .findFirst()
+                .orElseThrow();
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(entries.get(imageName)));
+        assertThat(image.getWidth()).isEqualTo(320);
+        assertThat(image.getHeight()).isEqualTo(240);
+    }
+
+    @Test
+    void exportsOnlyAssetsBelongingToSession() throws Exception {
+        Cookie session = register();
+        String first = upload(session, png(64, 64));
+        String second = upload(session, png(80, 80));
+        String sessionId = createSession(session, first);
+
+        Map<String, byte[]> entries = unzip(export(session, sessionId, "{\"asset_ids\":[\"" + first + "\"]}"));
+        assertThat(entries).containsKey("manifest.json");
+        assertThat(entries.keySet().stream().filter(name -> name.startsWith("images/")))
+                .hasSize(1);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/exports")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"asset_ids\":[\"" + second + "\"]}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("素材不在该会话中"));
+    }
+
+    private byte[] export(Cookie session, String sessionId, String body) throws Exception {
+        MvcResult result = mvc.perform(post("/api/sessions/" + sessionId + "/exports")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Content-Type", "application/zip"))
+                .andReturn();
+        return result.getResponse().getContentAsByteArray();
+    }
+
+    private static Map<String, byte[]> unzip(byte[] data) throws Exception {
+        Map<String, byte[]> entries = new java.util.LinkedHashMap<>();
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(
+                new ByteArrayInputStream(data))) {
+            java.util.zip.ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                entries.put(entry.getName(), zip.readAllBytes());
+            }
+        }
+        return entries;
     }
 
     @Test
