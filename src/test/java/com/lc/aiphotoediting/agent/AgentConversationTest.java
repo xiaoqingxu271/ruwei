@@ -156,6 +156,42 @@ class AgentConversationTest {
                         .value(org.hamcrest.Matchers.not(original)));
     }
 
+    @Test
+    void chainsQueuedStepsAfterConfirmation() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String original = JsonPath.read(mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andReturn().getResponse().getContentAsString(), "$.current_asset_id");
+
+        String body = send(session, sessionId, "先调色再换背景")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("queued"))
+                .andExpect(jsonPath("$.steps", hasSize(2)))
+                .andExpect(jsonPath("$.steps[0].tool").value("adjust_image"))
+                .andExpect(jsonPath("$.steps[1].tool").value("replace_background"))
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(body, "$.id");
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/confirm")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("running"))
+                .andExpect(jsonPath("$.steps[0].status").value("queued"));
+
+        awaitTurnSettled(session, sessionId);
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(jsonPath("$[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[1].status").value("succeeded"));
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.revision").value(3))
+                .andExpect(jsonPath("$.assets", hasSize(3)))
+                .andExpect(jsonPath("$.current_asset_id")
+                        .value(org.hamcrest.Matchers.not(original)));
+    }
+
     private void awaitTurnSettled(Cookie session, String sessionId) throws Exception {
         long deadline = System.currentTimeMillis() + 15_000;
         while (System.currentTimeMillis() < deadline) {

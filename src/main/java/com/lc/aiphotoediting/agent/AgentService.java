@@ -6,6 +6,7 @@ import com.lc.aiphotoediting.agent.tool.CanvasBrief;
 import com.lc.aiphotoediting.agent.tool.ToolRegistry;
 import com.lc.aiphotoediting.agent.tool.UnknownToolException;
 import com.lc.aiphotoediting.canvas.CanvasToolException;
+import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.run.RunStatus;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
@@ -219,22 +220,33 @@ public class AgentService {
             turn = turns.save(turn);
 
             try {
+                if (registry.specOf(tool).queued()) {
+                    // 先把 run_id 写进计划再投递，避免 worker 先完成导致续跑找不到步骤
+                    ToolInvokeOut prepared = tools.prepareQueued(userId, turn.getSessionId(),
+                            new ToolInvokeIn(tool, params));
+                    RunOut queued = prepared.run();
+                    step.put("run_id", queued.id().toString());
+                    step.put("status", queued.status());
+                    turn.setPlan(plan);
+                    turn.setStatus(RunStatus.running);
+                    turn = turns.save(turn);
+                    tools.enqueue(queued.id());
+                    return TurnOut.of(turn, registry);
+                }
+
                 ToolInvokeOut output = tools.invoke(userId, turn.getSessionId(),
                         new ToolInvokeIn(tool, params));
                 RunOut run = output.run();
                 step.put("run_id", run.id().toString());
                 step.put("status", run.status());
-                if (RunStatus.queued.name().equals(run.status())) {
-                    // 异步步骤已提交；任务终态后由 continuePlan 继续后续步骤
-                    turn.setPlan(plan);
-                    turn.setStatus(RunStatus.running);
-                    return save(turn);
-                }
                 if (!RunStatus.succeeded.name().equals(run.status())) {
                     failure = run.error() == null || run.error().isBlank()
                             ? "步骤未完成"
                             : run.error();
                 }
+            } catch (QueueException exception) {
+                step.put("status", AgentPlan.FAILED);
+                failure = exception.getMessage();
             } catch (CanvasToolException | ToolParamException | UnknownToolException exception) {
                 step.put("status", AgentPlan.FAILED);
                 failure = exception.getMessage();

@@ -35,6 +35,13 @@ public class CanvasRenderer {
     }
 
     public byte[] render(UUID userId, LayerDocument document) {
+        return render(userId, document, null);
+    }
+
+    /**
+     * 传入底色时先铺底再合成；AI 工具需要白底整图，导出则保留透明通道。
+     */
+    public byte[] render(UUID userId, LayerDocument document, Color background) {
         BufferedImage canvas = new BufferedImage(
                 Math.max(1, document.width()),
                 Math.max(1, document.height()),
@@ -43,6 +50,10 @@ public class CanvasRenderer {
         try {
             graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
+            if (background != null) {
+                graphics.setColor(background);
+                graphics.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
+            }
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                     RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 

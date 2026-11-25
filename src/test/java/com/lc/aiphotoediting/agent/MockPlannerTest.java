@@ -56,8 +56,28 @@ class MockPlannerTest {
     }
 
     @Test
-    void refusesToolThatIsNotAvailableYet() {
+    void plansReplaceBackgroundWithPrompt() {
         PlanResult result = planner.plan("把背景换成海滩", "画布 640×480");
+
+        assertThat(result.calls()).hasSize(1);
+        assertThat(result.calls().get(0).tool()).isEqualTo("replace_background");
+        assertThat(result.calls().get(0).params()).containsEntry("prompt", "海滩");
+    }
+
+    @Test
+    void plansExpandAndUpscale() {
+        PlanResult expand = planner.plan("扩图到 1:1", "画布 640×480");
+        assertThat(expand.calls().get(0).tool()).isEqualTo("expand_canvas");
+        assertThat(expand.calls().get(0).params()).containsEntry("ratio", "1:1");
+
+        PlanResult upscale = planner.plan("超分 4 倍", "画布 640×480");
+        assertThat(upscale.calls().get(0).tool()).isEqualTo("upscale_image");
+        assertThat(upscale.calls().get(0).params()).containsEntry("scale", 4);
+    }
+
+    @Test
+    void refusesToolThatIsNotAvailableYet() {
+        PlanResult result = planner.plan("把人物消除掉", "画布 640×480");
 
         assertThat(result.calls()).isEmpty();
         assertThat(result.reply()).contains("开发中");

@@ -63,15 +63,40 @@ public class SessionToolService {
 
     public ToolInvokeOut invoke(UUID userId, UUID sessionId, ToolInvokeIn input) {
         ToolSpec spec = registry.specOf(input.tool());
-        ToolParamValidator.validate(spec, input.params());
         if (spec.queued()) {
             // 先提交任务再入队，避免 worker 先于事务提交读到不存在的 run
-            return submit(userId, sessionId, input);
+            ToolInvokeOut prepared = prepareQueued(userId, sessionId, input);
+            enqueue(prepared.run().id());
+            return prepared;
         }
+        ToolParamValidator.validate(spec, input.params());
         if (!DOCUMENT_TOOLS.contains(input.tool())) {
             throw new UnknownToolException(input.tool());
         }
         return transactions.execute(status -> invokeSync(userId, sessionId, input));
+    }
+
+    /**
+     * 只创建异步任务，不投递。Agent 需要先把 run_id 写进计划，再调用 {@link #enqueue(UUID)}。
+     */
+    public ToolInvokeOut prepareQueued(UUID userId, UUID sessionId, ToolInvokeIn input) {
+        ToolSpec spec = registry.specOf(input.tool());
+        if (!spec.queued()) {
+            throw new UnknownToolException(input.tool());
+        }
+        ToolParamValidator.validate(spec, input.params());
+        SessionDetailOut current = sessions.detail(userId, sessionId);
+        ToolRun run = runs.create(userId, sessionId, input.tool(), input.params());
+        return new ToolInvokeOut(outputs.output(run), current);
+    }
+
+    public void enqueue(UUID runId) {
+        try {
+            queue.enqueue(runId);
+        } catch (QueueException exception) {
+            runs.cancel(runId);
+            throw exception;
+        }
     }
 
     private ToolInvokeOut invokeSync(UUID userId, UUID sessionId, ToolInvokeIn input) {
@@ -84,21 +109,6 @@ public class SessionToolService {
                 userId, sessionId, input.tool(), input.params(), next);
         ToolRun done = runs.succeed(run.getId(), Map.of());
         return new ToolInvokeOut(outputs.output(done), detail);
-    }
-
-    /**
-     * 异步工具只落任务并入队，会话在 {@link SessionRunRecorder} 里写回。
-     */
-    private ToolInvokeOut submit(UUID userId, UUID sessionId, ToolInvokeIn input) {
-        SessionDetailOut current = sessions.detail(userId, sessionId);
-        ToolRun run = runs.create(userId, sessionId, input.tool(), input.params());
-        try {
-            queue.enqueue(run.getId());
-        } catch (QueueException exception) {
-            runs.cancel(run.getId());
-            throw exception;
-        }
-        return new ToolInvokeOut(outputs.output(run), current);
     }
 
     private static LayerDocument apply(String tool, LayerDocument document,

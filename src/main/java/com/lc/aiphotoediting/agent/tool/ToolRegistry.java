@@ -28,7 +28,10 @@ public class ToolRegistry {
                 rotate(),
                 move(),
                 adjust(),
-                removeBackground())) {
+                removeBackground(),
+                replaceBackground(),
+                expandCanvas(),
+                upscale())) {
             registered.put(spec.name(), spec);
         }
         this.specs = Map.copyOf(registered);
@@ -219,6 +222,45 @@ public class ToolRegistry {
                 null, null, null, true, true, false);
     }
 
+    private static ToolSpec replaceBackground() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("prompt", string("新背景描述，如「浅木色桌面，晨光从左侧照入」"));
+        properties.put("count", integer("候选数量，1–4，默认 1", 1.0, 4.0));
+        properties.put("negative_prompt", string("不希望出现的元素"));
+        return new ToolSpec(
+                "replace_background",
+                "换背景",
+                "按文字描述替换背景。未拆层时写回画布；已拆层时拍平生成整图只进图片墙。"
+                        + "一次可出 1 到 4 张候选；多于一张时不自动上画布，用户点选图片墙采用。",
+                object(properties, List.of("prompt")),
+                java.util.Set.of("negative_prompt"),
+                null, null, true, true, true);
+    }
+
+    private static ToolSpec expandCanvas() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("ratio", enumeration(
+                List.of("1:1", "4:5", "3:4", "9:16", "16:9"), "目标画幅比例"));
+        properties.put("prompt", string("延伸区域的描述，默认自然补全"));
+        return new ToolSpec(
+                "expand_canvas",
+                "扩图",
+                "把当前画布扩展到指定比例，并自然补全新增区域。主体保持完整，不要裁切。",
+                object(properties, List.of("ratio")),
+                null, null, null, true, true, true);
+    }
+
+    private static ToolSpec upscale() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("scale", integer("放大倍数，2–4，默认 2", 2.0, 4.0));
+        return new ToolSpec(
+                "upscale_image",
+                "超分",
+                "提高当前画布分辨率。scale 为 2 到 4，默认 2 倍。不要用它换内容或改构图。",
+                object(properties, List.of()),
+                null, null, null, true, true, false);
+    }
+
     private static Map<String, Object> object(Map<String, Object> properties,
                                               List<String> required) {
         Map<String, Object> schema = new LinkedHashMap<>();
@@ -246,6 +288,15 @@ public class ToolRegistry {
         if (maximum != null) {
             value.put("maximum", maximum);
         }
+        return value;
+    }
+
+    private static Map<String, Object> integer(String description, Double minimum, Double maximum) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("type", "integer");
+        value.put("description", description);
+        value.put("minimum", minimum);
+        value.put("maximum", maximum);
         return value;
     }
 

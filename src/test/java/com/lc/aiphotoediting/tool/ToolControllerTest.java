@@ -33,11 +33,16 @@ class ToolControllerTest {
 
         mvc.perform(get("/api/tools").cookie(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(11)))
+                .andExpect(jsonPath("$", hasSize(14)))
                 .andExpect(jsonPath("$[*].name", hasItem("flip_layer")))
                 .andExpect(jsonPath("$[?(@.name == 'adjust_image')].queued").value(true))
                 .andExpect(jsonPath("$[?(@.name == 'adjust_image')].schema.properties.brightness")
                         .exists())
+                .andExpect(jsonPath("$[?(@.name == 'replace_background')].needs_approval").value(true))
+                .andExpect(jsonPath("$[?(@.name == 'replace_background')].schema.properties.prompt")
+                        .exists())
+                .andExpect(jsonPath("$[?(@.name == 'replace_background')].schema.properties"
+                        + ".negative_prompt").exists())
                 .andExpect(jsonPath("$[?(@.name == 'flip_layer')].queued").value(false))
                 .andExpect(jsonPath("$[?(@.name == 'flip_layer')].session_required").value(true))
                 .andExpect(jsonPath("$[?(@.name == 'flip_layer')].needs_approval").value(false))

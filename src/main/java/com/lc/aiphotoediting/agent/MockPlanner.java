@@ -15,12 +15,13 @@ public class MockPlanner implements Planner {
 
     private static final String FALLBACK = "没太理解这条指令，换个说法或说得更具体一些。";
     private static final String UNAVAILABLE =
-            "这个能力还在开发中，先试试翻转、旋转、缩放、透明度、显隐、排序、裁剪、调色或去背景。";
+            "这个能力还在开发中，先试试翻转、旋转、缩放、透明度、显隐、排序、裁剪、"
+                    + "调色、去背景、换背景、扩图或超分。";
 
     private static final Pattern NUMBER = Pattern.compile("(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern RATIO = Pattern.compile("(\\d{1,2})\\s*:\\s*(\\d{1,2})");
     private static final List<String> FUTURE_WORDS = List.of(
-            "背景", "超分", "扩图", "拆层", "消除", "营销", "生成", "海报");
+            "拆层", "消除", "营销", "生成", "海报");
 
     @Override
     public PlanResult plan(String goal, String brief) {
@@ -96,6 +97,19 @@ public class MockPlanner implements Planner {
         if (fragment.contains("去背景") || fragment.contains("抠图") || fragment.contains("抠掉")) {
             return call("remove_background", Map.of());
         }
+        if (fragment.contains("换背景")
+                || (fragment.contains("背景")
+                && (fragment.contains("换成") || fragment.contains("改成")))) {
+            return call("replace_background", Map.of("prompt", backgroundPrompt(fragment)));
+        }
+        if (fragment.contains("扩图") || fragment.contains("扩展")) {
+            Matcher matcher = RATIO.matcher(fragment);
+            String ratio = matcher.find() ? matcher.group(1) + ":" + matcher.group(2) : "16:9";
+            return call("expand_canvas", Map.of("ratio", ratio));
+        }
+        if (fragment.contains("超分")) {
+            return call("upscale_image", Map.of("scale", fragment.contains("4") ? 4 : 2));
+        }
         if (fragment.contains("调色") || fragment.contains("亮度")
                 || fragment.contains("对比度") || fragment.contains("饱和度")) {
             return adjust(fragment);
@@ -111,6 +125,18 @@ public class MockPlanner implements Planner {
 
     private static ToolCall flip(String direction) {
         return call("flip_layer", Map.of("direction", direction));
+    }
+
+    private static String backgroundPrompt(String fragment) {
+        int change = fragment.indexOf("换成");
+        if (change < 0) {
+            change = fragment.indexOf("改成");
+        }
+        if (change < 0) {
+            return "自然简洁的背景";
+        }
+        String prompt = fragment.substring(change + 2).strip();
+        return prompt.isEmpty() ? "自然简洁的背景" : prompt;
     }
 
     private static ToolCall adjust(String fragment) {

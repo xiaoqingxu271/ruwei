@@ -93,16 +93,17 @@ ToolInvoke = {run: Run, session: SessionDetail}
 - [x] 测试：`ImagePixelsTest`、`PixelToolTest`（入队/写回/采用/参数 422）、Agent 调色续跑
 - [x] 提交信息：`feat: 调色与去背景工具`
 
-## M6.3 AI 工具：换背景、扩图、超分
+## M6.3 AI 工具：换背景、扩图、超分 ✅
 
-- [ ] `SessionFlattener`：按文档顺序拍平为白底 PNG
-- [ ] `ReplaceBackgroundHandler`：单图写背景层，多图/已拆层只进图片墙
-- [ ] `ExpandCanvasHandler`：`Ratios.coverSize` + 改画幅生成，单图采用
-- [ ] `upscale_image` 会话分支：拍平 → 放大 → 单图采用
-- [ ] 注册三项元数据与 MockPlanner 关键词
-- [ ] 测试：单图/多层写回、图片墙、失败不留半成品、Agent 多步（调色 → 换背景）
-- [ ] 前端联调与 README 更新
-- [ ] 提交信息：`feat: AI 换背景、扩图与超分工具`
+- [x] `SessionFlattener`：按文档顺序拍平为白底 PNG
+- [x] `ReplaceBackgroundHandler`：单图写背景层，多图/已拆层只进图片墙
+- [x] `ExpandCanvasHandler`：`Ratios.coverSize` + 改画幅生成，单图采用
+- [x] `upscale_image` 会话分支：拍平 → 放大 → 单图采用
+- [x] 注册三项元数据与 MockPlanner 关键词
+- [x] Agent 先写 `run_id` 再入队，避免 worker 先完成导致续跑找不到步骤
+- [x] 测试：`AiToolTest`（单图/多图/多层/扩图/超分）、Agent 多步确认后连续续跑
+- [x] 前端联调与 README 更新
+- [x] 提交信息：`feat: AI 换背景、扩图与超分工具`
 
 ## 风险与约定
 
