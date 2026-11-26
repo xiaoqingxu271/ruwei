@@ -5,8 +5,8 @@ const BASE =
   'relative overflow-hidden font-medium whitespace-nowrap transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100'
 
 const SHAPE: Record<ButtonSize, string> = {
-  sm: 'rounded-chip px-2 py-1 text-[11px]',
-  md: 'rounded-control px-2.5 py-1.5 text-xs',
+  sm: 'rounded-chip px-2.5 py-1 text-[13px] leading-5',
+  md: 'rounded-control px-3 py-1.5 text-[13px] leading-5',
 }
 
 const ICON_SHAPE: Record<ButtonSize, string> = {
@@ -16,15 +16,15 @@ const ICON_SHAPE: Record<ButtonSize, string> = {
 
 const IDLE: Record<ButtonVariant, string> = {
   ghost: 'text-muted hover:bg-soft hover:text-ink',
-  solid: 'bg-ink hover:bg-dark text-white',
-  outline: 'border-line text-muted hover:bg-soft hover:text-ink border',
+  solid: 'bg-primary text-white glow-primary hover:brightness-110',
+  outline: 'border-line text-muted hover:border-line-strong hover:bg-soft hover:text-ink border',
   icon: 'text-muted hover:bg-soft hover:text-ink',
 }
 
 const ON: Record<ButtonVariant, string> = {
   ghost: 'bg-brand-soft text-brand-strong',
-  solid: 'bg-dark text-white',
-  outline: 'border-brand bg-brand-soft text-brand-strong border',
+  solid: 'bg-primary text-white glow-primary',
+  outline: 'border-brand/60 bg-brand-soft text-brand-strong border',
   icon: 'bg-brand-soft text-brand-strong',
 }
 

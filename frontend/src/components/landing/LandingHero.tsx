@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 
+import { EditorWindow, ResultWindow } from './HeroShowcase'
 import PromptComposer from './PromptComposer'
 
 const SCENARIOS = [
@@ -45,44 +46,57 @@ export default function LandingHero({
   }
 
   return (
-    <section className="relative isolate overflow-hidden">
-      <div className="bg-glow absolute inset-x-0 -top-24 h-[560px]" aria-hidden />
-      <div className="bg-grid absolute inset-x-0 -top-24 h-[560px]" aria-hidden />
+    <section className="relative isolate overflow-hidden pt-28 pb-14 sm:pt-32">
+      <div className="bg-glow absolute inset-x-0 -top-32 h-[720px]" aria-hidden />
+      <div className="bg-grid absolute inset-x-0 -top-24 h-[720px] opacity-70" aria-hidden />
+      <Stars />
 
-      {/* 容器给到 4xl，让 14 字标题在桌面端稳定单行；正文与输入框各自再收窄 */}
-      <div className="relative mx-auto max-w-4xl px-6 pt-16 pb-14 text-center sm:pt-24">
+      {/* 左右悬浮窗口：宽屏出现，窄屏让位给标题与输入框 */}
+      <div
+        className="animate-rise pointer-events-none absolute top-[152px] left-2 hidden origin-top-left scale-[0.72] opacity-90 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[140px] min-[1700px]:left-[3%] min-[1700px]:scale-100"
+        style={{ animationDelay: '300ms' }}
+      >
+        <EditorWindow />
+      </div>
+      <div
+        className="animate-rise pointer-events-none absolute top-[144px] right-2 hidden origin-top-right scale-[0.72] opacity-90 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[130px] min-[1700px]:right-[3%] min-[1700px]:scale-100"
+        style={{ animationDelay: '380ms' }}
+      >
+        <ResultWindow />
+      </div>
+
+      <div className="relative mx-auto max-w-[860px] px-6 text-center">
         <p
-          className="border-line bg-paper/80 text-muted animate-rise inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs backdrop-blur"
+          className="glass text-muted animate-rise inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px]"
           style={{ animationDelay: '40ms' }}
         >
-          <span className="bg-accent size-1.5 rounded-full" aria-hidden />
+          <span className="bg-brand size-1.5 rounded-full shadow-[0_0_10px_2px_rgb(91_124_250/0.9)]" aria-hidden />
           面向电商运营与内容创作者
         </p>
 
         <h1
-          className="text-ink animate-rise mt-6 text-[2rem] leading-[1.2] font-semibold tracking-tight text-balance sm:text-[2.7rem] lg:text-[3.25rem]"
+          className="text-ink animate-rise mt-6 text-[38px] leading-[1.14] font-bold tracking-tight text-balance sm:text-[44px] min-[1500px]:text-[54px] min-[1700px]:text-[60px]"
           style={{ animationDelay: '120ms' }}
         >
           一句话，交付
-          <span className="relative mx-1 whitespace-nowrap">
-            {/* CJK 字身占满字框，高亮块需覆盖整个字高才像马克笔而非删除线 */}
+          <span className="relative mx-1.5 inline-block whitespace-nowrap">
             <span
-              className="bg-accent/55 absolute inset-x-[-7px] top-[14%] bottom-[8%] -skew-x-6 rounded-[3px]"
+              className="bg-primary absolute inset-x-[-10px] inset-y-[4%] -skew-x-6 rounded-[12px] shadow-[0_18px_50px_-16px_rgb(91_124_250/0.9)]"
               aria-hidden
             />
-            <span className="relative">可上架</span>
+            <span className="relative text-white">可上架</span>
           </span>
           的商品物料
         </h1>
 
         <p
-          className="text-muted animate-rise mx-auto mt-5 max-w-xl leading-relaxed"
+          className="text-muted animate-rise mx-auto mt-5 max-w-[640px] text-[15px] leading-relaxed"
           style={{ animationDelay: '200ms' }}
         >
           描述需求即可从零生成，也可上传商品图继续编辑。抠图、换背景、局部精修、扩图、图层拆分与多尺寸导出，全部由智能体自动编排。
         </p>
 
-        <div className="animate-rise mx-auto mt-9 max-w-3xl" style={{ animationDelay: '280ms' }}>
+        <div className="animate-rise mx-auto mt-9 max-w-[780px]" style={{ animationDelay: '280ms' }}>
           <PromptComposer
             value={prompt}
             onChange={setPrompt}
@@ -103,7 +117,7 @@ export default function LandingHero({
               key={scenario.label}
               type="button"
               onClick={() => pick(scenario.prompt)}
-              className="border-line bg-paper/70 text-muted hover:border-brand hover:text-brand-strong rounded-full border px-3.5 py-1.5 text-xs transition-colors"
+              className="glass text-muted hover:border-brand/50 hover:text-ink rounded-full px-3.5 py-1.5 text-[13px] transition-colors"
             >
               {scenario.label}
             </button>
@@ -111,17 +125,48 @@ export default function LandingHero({
         </div>
 
         <ul
-          className="text-faint animate-rise mt-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs"
+          className="text-faint animate-rise mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px]"
           style={{ animationDelay: '440ms' }}
         >
           {FACTS.map((fact) => (
             <li key={fact} className="flex items-center gap-1.5">
-              <span className="bg-line-strong size-1 rounded-full" aria-hidden />
+              <span className="bg-success size-1.5 rounded-full" aria-hidden />
               {fact}
             </li>
           ))}
         </ul>
       </div>
     </section>
+  )
+}
+
+/** 首屏星点：位置固定，避免每次渲染抖动。 */
+function Stars() {
+  const stars = [
+    { top: '12%', left: '8%', size: 2 },
+    { top: '18%', left: '82%', size: 2 },
+    { top: '30%', left: '4%', size: 1 },
+    { top: '8%', left: '48%', size: 1 },
+    { top: '42%', left: '92%', size: 1 },
+    { top: '54%', left: '10%', size: 1 },
+    { top: '66%', left: '86%', size: 2 },
+    { top: '72%', left: '46%', size: 1 },
+  ]
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden>
+      {stars.map((star) => (
+        <span
+          key={`${star.top}-${star.left}`}
+          className="absolute rounded-full bg-white/50"
+          style={{
+            top: star.top,
+            left: star.left,
+            width: star.size * 3,
+            height: star.size * 3,
+            opacity: star.size === 2 ? 0.6 : 0.35,
+          }}
+        />
+      ))}
+    </div>
   )
 }
