@@ -32,7 +32,7 @@ function Picker() {
   const open = (id: string) => navigate(`/marketing/${id}`)
 
   return (
-    <div className="mx-auto max-w-4xl px-8 py-10">
+    <div className="mx-auto max-w-5xl px-8 py-10">
       <PageTitle />
       <h2 className="text-muted mb-3 text-sm font-medium">选择会话</h2>
       {isPending ? (

@@ -188,6 +188,15 @@
   }
 }
 
+/* 顶栏工具在窄屏可横向滚动，但不希望出现滚动条打断视觉 */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* 首屏顶部的光晕，为居中的输入面板提供视觉重心 */
 @utility bg-glow {
   background:

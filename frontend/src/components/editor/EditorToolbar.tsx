@@ -7,7 +7,6 @@ import { buttonClass } from '@/components/ui/buttonStyles'
 import type { SessionSelection } from '@/hooks/useSelection'
 import type { SessionTools } from '@/hooks/useSessions'
 import { wallOnly } from '@/lib/layers'
-import { ZOOM_STEP, useCanvasView } from '@/stores/canvasView'
 import { useEditorUi, type CropRatio } from '@/stores/editorUi'
 
 const CROP_RATIOS: { value: CropRatio; label: string }[] = [
@@ -29,10 +28,6 @@ export default function EditorToolbar({
   picking: SessionSelection
   onRename: (title: string) => void
 }) {
-  const scale = useCanvasView((state) => state.scale)
-  const fit = useCanvasView((state) => state.fit)
-  const stepZoom = useCanvasView((state) => state.stepZoom)
-  const zoomTo = useCanvasView((state) => state.zoomTo)
   const ui = useEditorUi()
 
   // 只有发起的那个按钮显示百分比，其余按钮照常禁用
@@ -53,14 +48,14 @@ export default function EditorToolbar({
   }
 
   return (
-    <header className="border-line bg-paper scrollbar-slim flex h-14 shrink-0 items-center gap-2 overflow-x-auto border-b px-3">
+    <header className="border-line bg-paper flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5 min-[1440px]:h-14 min-[1440px]:flex-nowrap min-[1440px]:py-0">
       <TitleField value={session.title} onCommit={onRename} />
 
-      <span className="text-faint hidden shrink-0 text-xs tabular-nums sm:block">
+      <span className="text-faint hidden shrink-0 text-xs tabular-nums min-[1500px]:block">
         {session.document.width} × {session.document.height}
       </span>
 
-      <div className="ml-1 flex shrink-0 items-center gap-1">
+      <div className="scrollbar-none order-last flex w-full min-w-0 items-center gap-0.5 overflow-x-auto min-[1440px]:order-none min-[1440px]:w-auto min-[1440px]:flex-1">
         {ui.selectMode ? (
           <>
             <Button
@@ -77,6 +72,7 @@ export default function EditorToolbar({
             >
               笔刷
             </Button>
+            <Divider />
             <Button
               disabled={tools.busy || picking.busy || !picking.selection}
               progress={running('erase_region')}
@@ -112,6 +108,7 @@ export default function EditorToolbar({
             >
               成层
             </Button>
+            <Divider />
             <Button
               disabled={!picking.selection || picking.busy}
               title="清除当前选区"
@@ -135,6 +132,7 @@ export default function EditorToolbar({
                 {item.label}
               </Button>
             ))}
+            <Divider />
             <Button title="按当前框裁剪画布，可撤销" onClick={confirmCrop}>
               确定
             </Button>
@@ -178,6 +176,7 @@ export default function EditorToolbar({
             >
               垂直翻转
             </Button>
+            <Divider />
             <Button
               disabled={tools.busy}
               progress={running('remove_background')}
@@ -214,6 +213,7 @@ export default function EditorToolbar({
             >
               超分
             </Button>
+            <Divider />
             <Button
               active={ui.panel === 'adjust'}
               title="调整亮度、对比度和色彩"
@@ -221,6 +221,7 @@ export default function EditorToolbar({
             >
               调色
             </Button>
+            <Divider />
             <Button
               disabled={tools.busy}
               progress={running('split_layers')}
@@ -283,34 +284,7 @@ export default function EditorToolbar({
           对比
         </Button>
 
-        <div className="border-line rounded-control ml-1 flex items-center gap-0.5 border p-0.5">
-          <Button
-            variant="icon"
-            size="sm"
-            title="缩小 -"
-            onClick={() => stepZoom(1 / ZOOM_STEP)}
-          >
-            －
-          </Button>
-          <Button
-            size="sm"
-            title="实际像素 · 按 1"
-            className="w-12 tabular-nums"
-            onClick={() => zoomTo(1)}
-          >
-            {Math.round(scale * 100)}%
-          </Button>
-          <Button variant="icon" size="sm" title="放大 +" onClick={() => stepZoom(ZOOM_STEP)}>
-            ＋
-          </Button>
-          <Button
-            size="sm"
-            title="适应窗口 · 按 0，画布内双击同样生效"
-            onClick={() => fit(session.document)}
-          >
-            适应
-          </Button>
-        </div>
+        <Divider />
 
         <Link to={`/marketing/${session.id}`} title="导出营销图和投放尺寸" className={buttonClass()}>
           导出
@@ -325,6 +299,10 @@ export default function EditorToolbar({
       </div>
     </header>
   )
+}
+
+function Divider() {
+  return <span aria-hidden className="bg-line mx-1 h-5 w-px shrink-0" />
 }
 
 function TitleField({ value, onCommit }: { value: string; onCommit: (title: string) => void }) {

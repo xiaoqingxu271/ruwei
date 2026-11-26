@@ -1,12 +1,14 @@
 import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import type { LayerDocument } from '@/api/sessions'
 import CanvasHint from '@/components/editor/CanvasHint'
 import CanvasStage from '@/components/editor/CanvasStage'
 import EditorToolbar from '@/components/editor/EditorToolbar'
 import ImageWall from '@/components/editor/ImageWall'
 import LayerPanel from '@/components/editor/LayerPanel'
 import SessionSidebar from '@/components/editor/SessionSidebar'
+import Button from '@/components/ui/Button'
 import ProgressBar from '@/components/ui/ProgressBar'
 import { buttonClass } from '@/components/ui/buttonStyles'
 import { useMountTransition } from '@/hooks/useMountTransition'
@@ -174,6 +176,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
                 picking: picking.busy,
               })}
             />
+            <CanvasZoom document={session.document} />
           </div>
           {heldPanel && (
             <div
@@ -194,6 +197,37 @@ function Workspace({ sessionId }: { sessionId: string }) {
         />
       </div>
     </>
+  )
+}
+
+/** 缩放挪到画布右下角，顶栏只留高频工具，窄屏时不会把右侧操作挤出视野。 */
+function CanvasZoom({ document }: { document: LayerDocument }) {
+  const scale = useCanvasView((state) => state.scale)
+  const fit = useCanvasView((state) => state.fit)
+  const stepZoom = useCanvasView((state) => state.stepZoom)
+  const zoomTo = useCanvasView((state) => state.zoomTo)
+
+  return (
+    <div className="border-line bg-paper/95 shadow-control absolute right-3 bottom-3 z-10 flex items-center gap-0.5 rounded-full border py-1 pr-1 pl-1.5 backdrop-blur">
+      <Button variant="icon" size="sm" title="缩小 -" onClick={() => stepZoom(1 / ZOOM_STEP)}>
+        －
+      </Button>
+      <Button
+        size="sm"
+        title="实际像素 · 按 1"
+        className="w-12 tabular-nums"
+        onClick={() => zoomTo(1)}
+      >
+        {Math.round(scale * 100)}%
+      </Button>
+      <Button variant="icon" size="sm" title="放大 +" onClick={() => stepZoom(ZOOM_STEP)}>
+        ＋
+      </Button>
+      <span aria-hidden className="bg-line mx-0.5 h-4 w-px" />
+      <Button size="sm" title="适应窗口 · 按 0，画布内双击同样生效" onClick={() => fit(document)}>
+        适应
+      </Button>
+    </div>
   )
 }
 

@@ -23,7 +23,7 @@ export default function CreatePage() {
     )
 
   return (
-    <div className="mx-auto max-w-4xl px-8 py-10">
+    <div className="mx-auto max-w-5xl px-8 py-10">
       <h1 className="text-ink mb-6 text-2xl font-semibold tracking-tight">创作</h1>
 
       <GenerateForm
