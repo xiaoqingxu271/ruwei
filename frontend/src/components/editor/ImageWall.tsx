@@ -24,7 +24,7 @@ export default function ImageWall({
 }) {
   return (
     <div className="border-line bg-paper shrink-0 border-t">
-      <div className="scrollbar-slim flex scroll-px-4 items-center gap-2 overflow-x-auto px-4 py-3">
+      <div className="scrollbar-slim flex scroll-px-4 items-center gap-2 overflow-x-auto px-4 py-3 min-[1600px]:gap-3 min-[1600px]:py-4">
         {assets
           .filter((asset) => asset.kind !== 'mask')
           .filter(
@@ -44,7 +44,7 @@ export default function ImageWall({
                   ? `当前画布 · ${KIND_LABELS[asset.kind]}`
                   : `采用这张 · ${KIND_LABELS[asset.kind]} ${asset.width}×${asset.height}`
               }
-              className={`bg-canvas group rounded-chip relative size-16 shrink-0 overflow-hidden border-2 transition-all duration-150 disabled:cursor-default ${
+              className={`bg-canvas group rounded-chip relative size-16 shrink-0 overflow-hidden border-2 transition-all duration-150 disabled:cursor-default min-[1600px]:size-20 ${
                 active
                   ? 'border-brand shadow-control'
                   : 'border-line hover:border-brand hover:shadow-control active:scale-[0.97]'

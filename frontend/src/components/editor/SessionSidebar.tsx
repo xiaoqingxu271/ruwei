@@ -21,7 +21,7 @@ export default function SessionSidebar({
   const [historyOpen, setHistoryOpen] = useState(false)
 
   return (
-    <aside className="border-line bg-paper flex w-64 shrink-0 flex-col border-r min-[1600px]:w-72">
+    <aside className="border-line bg-paper flex w-64 shrink-0 flex-col border-r min-[1360px]:w-72 min-[1800px]:w-80">
       <div className="border-line flex items-center gap-1.5 border-b p-2.5">
         <Link
           to="/create"

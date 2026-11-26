@@ -186,7 +186,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
           </div>
           {heldPanel && (
             <div
-              className={`shadow-panel w-64 shrink-0 max-[960px]:absolute max-[960px]:inset-y-0 max-[960px]:right-0 max-[960px]:z-20 min-[1600px]:w-72 ${
+              className={`shadow-panel w-64 shrink-0 max-[960px]:absolute max-[960px]:inset-y-0 max-[960px]:right-0 max-[960px]:z-20 min-[1360px]:w-72 min-[1800px]:w-80 ${
                 heldPanel.exiting ? 'animate-slide-out' : 'animate-slide-in'
               }`}
             >

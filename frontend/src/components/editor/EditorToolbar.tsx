@@ -48,14 +48,14 @@ export default function EditorToolbar({
   }
 
   return (
-    <header className="border-line bg-paper flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5 min-[1360px]:h-14 min-[1360px]:flex-nowrap min-[1360px]:py-0">
+    <header className="border-line bg-paper flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b px-3 py-1.5 min-[1360px]:h-14 min-[1360px]:flex-nowrap min-[1360px]:py-0 min-[1600px]:gap-x-2">
       <TitleField value={session.title} onCommit={onRename} />
 
       <span className="text-faint hidden shrink-0 text-xs tabular-nums min-[1500px]:block">
         {session.document.width} × {session.document.height}
       </span>
 
-      <div className="scrollbar-none order-last flex w-full min-w-0 items-center gap-0 overflow-x-auto min-[1360px]:order-none min-[1360px]:w-auto min-[1360px]:flex-1">
+      <div className="scrollbar-none order-last flex w-full min-w-0 items-center gap-0 overflow-x-auto min-[1360px]:order-none min-[1360px]:w-auto min-[1360px]:flex-1 min-[1600px]:gap-1">
         {ui.selectMode ? (
           <>
             <Button
@@ -248,7 +248,7 @@ export default function EditorToolbar({
         )}
       </div>
 
-      <div className="ml-auto flex shrink-0 items-center gap-0.5">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 min-[1600px]:gap-1">
         <Button
           disabled={tools.busy || picking.busy || !(picking.canUndo || session.can_undo)}
           title={
@@ -302,7 +302,7 @@ export default function EditorToolbar({
 }
 
 function Divider() {
-  return <span aria-hidden className="bg-line mx-0.5 h-5 w-px shrink-0" />
+  return <span aria-hidden className="bg-line mx-0.5 h-5 w-px shrink-0 min-[1600px]:mx-1" />
 }
 
 function TitleField({ value, onCommit }: { value: string; onCommit: (title: string) => void }) {
