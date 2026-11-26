@@ -74,16 +74,24 @@ public final class SplitLayers {
     }
 
     /**
-     * 已拆层时提升物体：背景/其他图像层替换为打过补丁的素材，再追加物体层。
+     * 已拆层时提升物体：背景/其他图像层替换为打过补丁的素材，
+     * 物体层插在文字/形状层下面，保持文字在最上。
      */
     public static LayerDocument promoteOntoSplit(LayerDocument document, Layer object,
                                                  Map<UUID, UUID> replacements) {
         List<Layer> layers = new ArrayList<>(document.layers().size() + 1);
+        boolean inserted = false;
         for (Layer layer : document.layers()) {
+            if (!inserted && layer.kind() != LayerKind.image) {
+                layers.add(object);
+                inserted = true;
+            }
             UUID replacement = layer.assetId() == null ? null : replacements.get(layer.assetId());
             layers.add(replacement == null ? layer : layer.withAsset(replacement));
         }
-        layers.add(object);
+        if (!inserted) {
+            layers.add(object);
+        }
         return new LayerDocument(document.width(), document.height(), layers);
     }
 

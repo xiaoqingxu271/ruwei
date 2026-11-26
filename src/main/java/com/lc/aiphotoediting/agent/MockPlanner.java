@@ -21,7 +21,7 @@ public class MockPlanner implements Planner {
     private static final Pattern NUMBER = Pattern.compile("(-?\\d+(?:\\.\\d+)?)");
     private static final Pattern RATIO = Pattern.compile("(\\d{1,2})\\s*:\\s*(\\d{1,2})");
     private static final List<String> FUTURE_WORDS = List.of(
-            "拆层", "营销", "生成", "海报");
+            "营销", "生成", "海报");
 
     @Override
     public PlanResult plan(String goal, String brief) {
@@ -43,6 +43,13 @@ public class MockPlanner implements Planner {
     private static ToolCall match(String fragment) {
         if (fragment.isBlank()) {
             return null;
+        }
+        if (fragment.contains("拆层")) {
+            return call("split_layers", Map.of());
+        }
+        if (fragment.contains("提升为图层") || fragment.contains("单独成层")
+                || fragment.contains("拆出来") || fragment.contains("抠出来")) {
+            return call("promote_object_to_layer", Map.of());
         }
         if (fragment.contains("垂直翻转")) {
             return flip("vertical");

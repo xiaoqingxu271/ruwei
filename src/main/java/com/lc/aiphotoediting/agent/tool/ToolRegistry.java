@@ -34,7 +34,8 @@ public class ToolRegistry {
                 upscale(),
                 eraseRegion(),
                 replaceRegion(),
-                splitLayers())) {
+                splitLayers(),
+                promoteObject())) {
             registered.put(spec.name(), spec);
         }
         this.specs = Map.copyOf(registered);
@@ -305,6 +306,20 @@ public class ToolRegistry {
                 "把画面拆成背景和主体两层，之后可以分别移动或调色。已拆过会直接跳过。",
                 object(properties, List.of()),
                 null, null, null, true, true, false);
+    }
+
+    private static ToolSpec promoteObject() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("mask_asset_id", string("选区遮罩素材 id，界面自动携带"));
+        properties.put("revision", integer("提交选区时的画布修订号，界面自动携带"));
+        properties.put("name", string("新图层名，默认「物体N」"));
+        return new ToolSpec(
+                "promote_object_to_layer",
+                "提升为图层",
+                "把当前选区提升为独立图层，原位置用周围背景填补。该物体已是独立图层时跳过。",
+                object(properties, List.of()),
+                java.util.Set.of("mask_asset_id", "revision"),
+                null, null, true, true, false);
     }
 
     private static Map<String, Object> object(Map<String, Object> properties,

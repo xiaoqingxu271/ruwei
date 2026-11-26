@@ -89,8 +89,18 @@ class MockPlannerTest {
     }
 
     @Test
+    void plansSplitAndPromote() {
+        PlanResult split = planner.plan("把商品拆层", "画布 640×480");
+        assertThat(split.calls()).extracting(ToolCall::tool).containsExactly("split_layers");
+
+        PlanResult promote = planner.plan("把选中的杯子单独成层", "画布 640×480");
+        assertThat(promote.calls()).extracting(ToolCall::tool)
+                .containsExactly("promote_object_to_layer");
+    }
+
+    @Test
     void refusesToolThatIsNotAvailableYet() {
-        PlanResult result = planner.plan("把商品拆层", "画布 640×480");
+        PlanResult result = planner.plan("生成一张促销海报", "画布 640×480");
 
         assertThat(result.calls()).isEmpty();
         assertThat(result.reply()).contains("开发中");

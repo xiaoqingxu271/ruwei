@@ -90,13 +90,13 @@
 - [x] 测试：`SplitToolTest`（两层结构、背景锁定、主体透明、重复拆层不递增 revision、文字层保留）
 - [x] 提交信息：`feat: 一键拆层`
 
-## M8.3 提升为图层
+## M8.3 提升为图层 ✅
 
-- [ ] `PromoteObjectHandler`：选区校验、哈希幂等、抠图、补背景、未拆层/已拆层两条写回路径
-- [ ] 注册 `promote_object_to_layer`（遮罩与 revision 对模型隐藏）
-- [ ] 成功清除选区；无选区返回可读错误
-- [ ] 测试：`PromoteToolTest`（新物体层坐标与尺寸、原位置补背景、重复提升、已拆层打孔、无选区失败）
-- [ ] 提交信息：`feat: 选区提升为图层`
+- [x] `PromoteObjectHandler`：选区校验、哈希幂等、抠图、补背景、未拆层/已拆层两条写回路径
+- [x] 注册 `promote_object_to_layer`（遮罩与 revision 对模型隐藏）
+- [x] 成功清除选区；无选区返回可读错误
+- [x] 测试：`PromoteToolTest`（新物体层坐标与尺寸、原位置补背景、重复提升、已拆层打孔、无选区失败）
+- [x] 提交信息：`feat: 选区提升为图层`
 
 ## M8.4 渲染一致性与联调
 

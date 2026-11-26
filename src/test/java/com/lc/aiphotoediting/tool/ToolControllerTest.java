@@ -33,7 +33,7 @@ class ToolControllerTest {
 
         mvc.perform(get("/api/tools").cookie(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(17)))
+                .andExpect(jsonPath("$", hasSize(18)))
                 .andExpect(jsonPath("$[*].name", hasItem("flip_layer")))
                 .andExpect(jsonPath("$[?(@.name == 'adjust_image')].queued").value(true))
                 .andExpect(jsonPath("$[?(@.name == 'adjust_image')].schema.properties.brightness")
