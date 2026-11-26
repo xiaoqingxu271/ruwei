@@ -314,6 +314,23 @@ class AgentConversationTest {
     }
 
     @Test
+    void rejectsWholePlanBeforeExecutingWhenAParamIsInvalid() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        send(session, sessionId, "先水平翻转，再裁剪成 99:99")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("failed"))
+                .andExpect(jsonPath("$.error").value(containsString("不支持的画幅比例")))
+                .andExpect(jsonPath("$.steps", hasSize(2)))
+                .andExpect(jsonPath("$.steps[0].status").value("pending"))
+                .andExpect(jsonPath("$.steps[1].status").value("failed"));
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(1.0));
+    }
+
+    @Test
     void repliesWithoutPlanForUnknownInstruction() throws Exception {
         Cookie session = register();
         String sessionId = newSession(session);

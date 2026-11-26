@@ -98,7 +98,22 @@ public class AgentService {
             return save(turn);
         }
 
-        turn.setPlan(AgentPlan.assemble(calls));
+        List<Map<String, Object>> steps = AgentPlan.assemble(calls);
+        AgentPlan.Problem problem = AgentPlan.findProblem(steps, registry);
+        if (problem != null) {
+            steps.stream()
+                    .filter(step -> problem.stepId() != null
+                            && problem.stepId().equals(String.valueOf(step.get("id"))))
+                    .findFirst()
+                    .ifPresent(step -> step.put("status", AgentPlan.FAILED));
+            turn.setPlan(steps);
+            turn.setReply("这条指令暂时执行不了，请调整后重试。");
+            turn.setStatus(RunStatus.failed);
+            turn.setError(problem.message());
+            return save(turn);
+        }
+
+        turn.setPlan(steps);
         turn.setReply(AgentPlan.spoken(reply, calls, registry));
         if (calls.size() == 1) {
             turn.setStatus(RunStatus.running);
