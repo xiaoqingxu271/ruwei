@@ -57,6 +57,9 @@ class AgentConversationTest {
     @Autowired
     private JwtService jwt;
 
+    @Autowired
+    private com.lc.aiphotoediting.queue.RunQueue queue;
+
     @BeforeEach
     void requireInfrastructure() {
         try {
@@ -290,6 +293,72 @@ class AgentConversationTest {
         mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
                 .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(-1.0))
                 .andExpect(jsonPath("$.document.layers[0].transform.rotation").value(90.0));
+    }
+
+    @Test
+    void ignoresRepeatedContinueCallback() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String turnBody = send(session, sessionId, "先水平翻转，再旋转90度")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turnBody, "$.id");
+
+        var output = sessionTools.invoke(userId(session), UUID.fromString(sessionId),
+                new com.lc.aiphotoediting.session.dto.ToolInvokeIn(
+                        "flip_layer", java.util.Map.of("direction", "horizontal")));
+        String runId = output.run().id().toString();
+
+        AgentTurn turn = turns.findById(UUID.fromString(turnId)).orElseThrow();
+        java.util.List<java.util.Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
+        plan.get(0).put("run_id", runId);
+        plan.get(0).put("status", "running");
+        turn.setPlan(plan);
+        turn.setStatus(com.lc.aiphotoediting.run.RunStatus.running);
+        turns.save(turn);
+
+        agent.continuePlan(UUID.fromString(runId));
+        agent.continuePlan(UUID.fromString(runId));
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(jsonPath("$[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[1].status").value("succeeded"));
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.revision").value(3))
+                .andExpect(jsonPath("$.document.layers[0].transform.scale_x").value(-1.0))
+                .andExpect(jsonPath("$.document.layers[0].transform.rotation").value(90.0));
+    }
+
+    @Test
+    void duplicateQueueDeliveryDoesNotRepeatEdit() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        var prepared = sessionTools.prepareQueued(userId(session), UUID.fromString(sessionId),
+                new com.lc.aiphotoediting.session.dto.ToolInvokeIn(
+                        "adjust_image", java.util.Map.of("brightness", 0.2)));
+        String runId = prepared.run().id().toString();
+        queue.enqueue(UUID.fromString(runId));
+        queue.enqueue(UUID.fromString(runId));
+
+        long deadline = System.currentTimeMillis() + 15_000;
+        while (System.currentTimeMillis() < deadline) {
+            String body = mvc.perform(get("/api/runs/" + runId).cookie(session))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            String status = JsonPath.read(body, "$.status");
+            if ("succeeded".equals(status) || "failed".equals(status)) {
+                break;
+            }
+            Thread.sleep(100);
+        }
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.revision").value(2));
+        // 会话创建时已有 1 条基线记录，重复投递不应新增第 3 条
+        mvc.perform(get("/api/sessions/" + sessionId + "/history").cookie(session))
+                .andExpect(jsonPath("$", hasSize(2)));
     }
 
     @Test
