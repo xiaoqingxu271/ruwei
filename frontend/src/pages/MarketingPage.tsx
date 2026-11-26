@@ -395,12 +395,12 @@ function PackList({
                     >
                       <CheckIcon />
                     </span>
-                    <span className="bg-ink/70 absolute right-0 bottom-0 left-0 py-0.5 text-center text-[10px] text-white">
+                    <span className="bg-ink/70 absolute right-0 bottom-0 left-0 py-0.5 text-center text-[12px] text-white">
                       {KIND_LABELS[asset.kind]} · {ratioLabel(asset.width, asset.height)}
                     </span>
                   </div>
                   <p
-                    className={`px-2.5 py-2 text-[11px] tabular-nums ${
+                    className={`px-2.5 py-2 text-xs tabular-nums ${
                       active ? 'text-brand-strong' : 'text-muted'
                     }`}
                   >

@@ -41,7 +41,7 @@ export default function MessageComposer({
       <Button variant="solid" block className="mt-2 py-2" disabled={!canSend} onClick={submit}>
         {pending ? '思考中…' : '发送'}
       </Button>
-      {error && <p className="text-danger mt-2 text-[11px] leading-relaxed">{error}</p>}
+      {error && <p className="text-danger mt-2 text-xs leading-relaxed">{error}</p>}
     </div>
   )
 }

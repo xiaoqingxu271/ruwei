@@ -81,7 +81,7 @@ export default function GenerateForm({
           {pending ? '提交中…' : '生成'}
         </button>
       </div>
-      <p className="text-faint px-3 pb-2 text-[11px]">
+      <p className="text-faint px-3 pb-2 text-xs">
         {pending ? '任务已提交，稍后会跳到候选页' : '回车生成 · Shift+Enter 换行'}
       </p>
 

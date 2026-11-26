@@ -91,7 +91,7 @@ export default function LayerPanel({
       )}
 
       <Section title="图层">
-        <label className="text-muted mb-2 flex items-center gap-1.5 text-[11px]">
+        <label className="text-muted mb-2 flex items-center gap-1.5 text-xs">
           <input
             type="checkbox"
             checked={includeText}
@@ -151,7 +151,7 @@ export default function LayerPanel({
 
       {selected?.kind === 'text' && (
         <Section title="文字">
-          <p className="text-faint mb-2.5 text-[11px] leading-relaxed">
+          <p className="text-faint mb-2.5 text-xs leading-relaxed">
             改文案、字号或颜色。失焦写入，可用 ⌘Z 撤销。画布上双击文字层也可改。
           </p>
           <TextForm
@@ -166,7 +166,7 @@ export default function LayerPanel({
 
       {selected && (
         <Section title="变换">
-          <p className="text-faint mb-2.5 text-[11px] leading-relaxed">
+          <p className="text-faint mb-2.5 text-xs leading-relaxed">
             选中图层后拖角缩放、拖动画布移动。滑杆也可改，松手写入，可用 ⌘Z 撤销。
           </p>
           <LayerControls
@@ -247,14 +247,14 @@ function LayerRow({
           {thumb ? (
             <img src={thumb.url} alt="" className="size-full object-cover" />
           ) : (
-            <span className="text-faint grid size-full place-items-center text-[10px]">
+            <span className="text-faint grid size-full place-items-center text-[12px]">
               {layer.kind === 'text' ? '文' : ''}
             </span>
           )}
         </span>
         <span className="min-w-0 flex-1">
           <span className="text-ink block truncate text-xs font-medium">{layer.name}</span>
-          <span className="text-faint block truncate text-[10px]">
+          <span className="text-faint block truncate text-[12px]">
             {layer.kind === 'text'
               ? layer.text || '文字'
               : layer.locked
@@ -262,7 +262,7 @@ function LayerRow({
                 : '图像'}
           </span>
         </span>
-        <span className="text-faint shrink-0 text-[10px] tabular-nums">
+        <span className="text-faint shrink-0 text-[12px] tabular-nums">
           {Math.round(layer.opacity * 100)}%
         </span>
       </button>
@@ -382,7 +382,7 @@ function TextForm({
           commit({ text, font_size: value, fill })
         }}
       />
-      <label className="flex items-center justify-between gap-2 text-[11px]">
+      <label className="flex items-center justify-between gap-2 text-xs">
         <span className="text-muted">颜色</span>
         <input
           type="color"
@@ -524,7 +524,7 @@ function AdjustForm({
 
   return (
     <Section title="调色">
-      <p className="text-faint mb-2.5 text-[11px] leading-relaxed">
+      <p className="text-faint mb-2.5 text-xs leading-relaxed">
         拖动即在画布预览，锐化与清晰度需应用后可见。点应用写入新版本，可撤销。
       </p>
       <div className="space-y-2.5">
@@ -608,7 +608,7 @@ function SliderField({
         if (value !== origin) onCommit(origin)
       }}
     >
-      <span className="mb-1 flex justify-between text-[11px]">
+      <span className="mb-1 flex justify-between text-xs">
         <span className="text-muted">{label}</span>
         <span className="text-ink tabular-nums">{format(draft ?? value)}</span>
       </span>

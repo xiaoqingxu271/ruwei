@@ -83,7 +83,7 @@ function Compose() {
                 <button
                   type="button"
                   onClick={() => setAssets((current) => current.filter((item) => item.id !== asset.id))}
-                  className="bg-ink/70 absolute -top-1 -right-1 grid size-5 place-items-center rounded-full text-[10px] text-white"
+                  className="bg-ink/70 absolute -top-1 -right-1 grid size-5 place-items-center rounded-full text-[12px] text-white"
                   aria-label="移除"
                 >
                   ×
@@ -412,7 +412,7 @@ function Slider({
   onChange: (value: number) => void
 }) {
   return (
-    <label className="text-faint block text-[11px]">
+    <label className="text-faint block text-xs">
       {label}
       <input
         type="range"

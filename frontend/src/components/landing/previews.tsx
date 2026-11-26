@@ -48,7 +48,7 @@ export function SelectionPreview() {
           <span key={pos} className={`bg-paper border-brand absolute size-2 rounded-full border-2 ${pos}`} />
         ))}
       </div>
-      <p className="bg-ink/90 absolute bottom-2.5 left-2.5 rounded-full px-2.5 py-1 text-[10px] text-white">
+      <p className="bg-ink/90 absolute bottom-2.5 left-2.5 rounded-full px-2.5 py-1 text-[12px] text-white">
         把背景换成米色亚麻
       </p>
     </div>
@@ -71,7 +71,7 @@ export function LayersPreview() {
           className={`border-line bg-paper shadow-control flex items-center gap-2.5 rounded-[10px] border px-2.5 py-2 ${layer.indent}`}
         >
           <span className={`size-4 shrink-0 rounded-[4px] ${layer.tone}`} />
-          <span className="text-muted flex-1 truncate text-[11px]">{layer.name}</span>
+          <span className="text-muted flex-1 truncate text-xs">{layer.name}</span>
           <svg viewBox="0 0 24 24" fill="none" className="text-faint size-3.5">
             <path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z" stroke="currentColor" strokeWidth="1.8" />
             <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.8" />
@@ -99,7 +99,7 @@ export function ExportsPreview() {
           >
             <span className="bg-ink/15 h-2/5 w-1/3 rounded-[3px]" />
           </div>
-          <span className="text-faint text-[10px]">{ratio.label}</span>
+          <span className="text-faint text-[12px]">{ratio.label}</span>
         </div>
       ))}
     </div>

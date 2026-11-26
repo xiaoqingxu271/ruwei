@@ -55,7 +55,7 @@ function LibraryGroupCard({
           </span>
           <span className="min-w-0 flex-1">
             <span className="text-ink block truncate text-sm font-medium">{group.title}</span>
-            <span className="text-faint block text-[11px] tabular-nums">
+            <span className="text-faint block text-xs tabular-nums">
               {group.assets.length} 张 · {formatDateTime(group.updated_at)}
             </span>
           </span>
