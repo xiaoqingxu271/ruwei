@@ -35,13 +35,21 @@ public class CanvasRenderer {
     }
 
     public byte[] render(UUID userId, LayerDocument document) {
-        return render(userId, document, null);
+        return render(userId, document, null, true);
     }
 
     /**
      * 传入底色时先铺底再合成；AI 工具需要白底整图，导出则保留透明通道。
      */
     public byte[] render(UUID userId, LayerDocument document, Color background) {
+        return render(userId, document, background, true);
+    }
+
+    /**
+     * includeText 为 false 时跳过文字层：提升物体时不希望把文字烘进主体。
+     */
+    public byte[] render(UUID userId, LayerDocument document, Color background,
+                         boolean includeText) {
         BufferedImage canvas = new BufferedImage(
                 Math.max(1, document.width()),
                 Math.max(1, document.height()),
@@ -65,7 +73,7 @@ public class CanvasRenderer {
                         AlphaComposite.SRC_OVER, layer.opacity().floatValue()));
                 if (layer.kind() == LayerKind.image && layer.assetId() != null) {
                     drawImage(graphics, userId, layer);
-                } else if (layer.kind() == LayerKind.text) {
+                } else if (layer.kind() == LayerKind.text && includeText) {
                     drawText(graphics, layer);
                 }
             }

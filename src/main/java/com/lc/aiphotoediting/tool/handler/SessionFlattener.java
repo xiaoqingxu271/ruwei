@@ -20,6 +20,13 @@ public class SessionFlattener {
     }
 
     public byte[] flatten(UUID userId, LayerDocument document) {
-        return renderer.render(userId, document, Color.WHITE);
+        return flatten(userId, document, true);
+    }
+
+    /**
+     * 提升物体时排除文字层，避免把文字烘进抠出的物体。
+     */
+    public byte[] flatten(UUID userId, LayerDocument document, boolean includeText) {
+        return renderer.render(userId, document, Color.WHITE, includeText);
     }
 }

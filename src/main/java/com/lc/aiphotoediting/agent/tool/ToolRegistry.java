@@ -33,7 +33,8 @@ public class ToolRegistry {
                 expandCanvas(),
                 upscale(),
                 eraseRegion(),
-                replaceRegion())) {
+                replaceRegion(),
+                splitLayers())) {
             registered.put(spec.name(), spec);
         }
         this.specs = Map.copyOf(registered);
@@ -293,6 +294,17 @@ public class ToolRegistry {
                 object(properties, List.of("prompt")),
                 java.util.Set.of("mask_asset_id", "revision"),
                 null, null, true, true, false);
+    }
+
+    private static ToolSpec splitLayers() {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("include_text", bool("是否识别文字层；当前版本暂不生成，保留开关"));
+        return new ToolSpec(
+                "split_layers",
+                "拆层",
+                "把画面拆成背景和主体两层，之后可以分别移动或调色。已拆过会直接跳过。",
+                object(properties, List.of()),
+                null, null, null, true, true, false);
     }
 
     private static Map<String, Object> object(Map<String, Object> properties,

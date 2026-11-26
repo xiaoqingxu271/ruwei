@@ -81,14 +81,14 @@
 - [x] 测试：`SplitPixelsTest`（裁切坐标、空遮罩、打孔透明、外扩、补洞内外像素、哈希稳定）、`SplitLayersTest`（层序、锁定、文字保留、幂等、物体 id）
 - [x] 提交信息：`feat: 拆层像素操作`
 
-## M8.2 一键拆层
+## M8.2 一键拆层 ✅
 
-- [ ] `HoleFiller`：本地补洞 → 模型修补 → 只合成洞内，供拆层与提升复用
-- [ ] `SplitLayersHandler`：拍平、抠主体、生成背景、写回两层、清选区、幂等
-- [ ] 注册 `split_layers`（队列、会话、`include_text` 接受但暂不产文字层）
-- [ ] `SessionFlattener` 支持排除文字层（提升物体时使用）
-- [ ] 测试：`SplitToolTest`（两层结构、背景锁定、主体透明、重复拆层不递增 revision、无选区）
-- [ ] 提交信息：`feat: 一键拆层`
+- [x] `HoleFiller`：本地补洞 → 模型修补 → 只合成洞内，供拆层与提升复用
+- [x] `SplitLayersHandler`：拍平、抠主体、生成背景、写回两层、清选区、幂等
+- [x] 注册 `split_layers`（队列、会话、`include_text` 接受但暂不产文字层）
+- [x] `SessionFlattener` / `CanvasRenderer` 支持排除文字层（提升物体时使用）
+- [x] 测试：`SplitToolTest`（两层结构、背景锁定、主体透明、重复拆层不递增 revision、文字层保留）
+- [x] 提交信息：`feat: 一键拆层`
 
 ## M8.3 提升为图层
 

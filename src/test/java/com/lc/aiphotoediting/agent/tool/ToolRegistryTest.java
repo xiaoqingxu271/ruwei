@@ -18,7 +18,7 @@ class ToolRegistryTest {
                 "set_layer_opacity", "set_layer_visible", "set_layer_text",
                 "reorder_layer", "crop_canvas", "adjust_image", "remove_background",
                 "replace_background", "expand_canvas", "upscale_image",
-                "erase_region", "replace_region");
+                "erase_region", "replace_region", "split_layers");
     }
 
     @Test
@@ -34,6 +34,8 @@ class ToolRegistryTest {
         assertThat(registry.specOf("replace_region").queued()).isTrue();
         assertThat(registry.specOf("replace_region").agentHidden())
                 .contains("mask_asset_id", "revision");
+        assertThat(registry.specOf("split_layers").queued()).isTrue();
+        assertThat(registry.specOf("split_layers").sessionRequired()).isTrue();
         assertThat(registry.specOf("flip_layer").queued()).isFalse();
     }
 

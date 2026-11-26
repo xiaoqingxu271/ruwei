@@ -36,6 +36,7 @@ public final class ToolParamValidator {
             Map.entry("angle", "角度"),
             Map.entry("rotation", "旋转角度"),
             Map.entry("rect", "裁剪区域"),
+            Map.entry("include_text", "拆出文字"),
             Map.entry("width", "宽度"),
             Map.entry("height", "高度"),
             Map.entry("brightness", "亮度"),
