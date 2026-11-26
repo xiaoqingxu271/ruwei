@@ -98,11 +98,11 @@
 - [x] 测试：单步审批、混合计划、取消排队任务
 - [x] 提交信息：`feat: 工具审批门控`
 
-## M9.3 Agent 质量评测
+## M9.3 Agent 质量评测 ✅
 
-- [ ] 评测集：工具序列 + 参数 schema 校验
-- [ ] 像素指标：alpha IoU、MAE、PSNR、contain
-- [ ] 提交信息：`test: Agent 质量评测`
+- [x] 评测集：工具序列 + 参数 schema 校验
+- [x] 像素指标：alpha IoU、MAE、PSNR、contain
+- [x] 提交信息：`test: Agent 质量评测`
 
 ## M9.4 断点恢复与验收
 
