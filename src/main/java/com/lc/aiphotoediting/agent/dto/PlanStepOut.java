@@ -12,7 +12,8 @@ public record PlanStepOut(
         String label,
         List<String> dependsOn,
         UUID runId,
-        String status
+        String status,
+        boolean needsApproval
 ) {
 
     @SuppressWarnings("unchecked")
@@ -41,6 +42,7 @@ public record PlanStepOut(
                 registry.labelOf(tool, params),
                 depends,
                 runId,
-                status);
+                status,
+                registry.specOf(tool).needsApproval());
     }
 }

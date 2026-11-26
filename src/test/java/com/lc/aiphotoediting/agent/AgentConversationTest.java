@@ -314,6 +314,101 @@ class AgentConversationTest {
     }
 
     @Test
+    void singleApprovalStepWaitsForConfirmation() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        String turn = send(session, sessionId, "把背景换成海滩")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("queued"))
+                .andExpect(jsonPath("$.steps", hasSize(1)))
+                .andExpect(jsonPath("$.steps[0].tool").value("replace_background"))
+                .andExpect(jsonPath("$.steps[0].status").value("waiting"))
+                .andExpect(jsonPath("$.steps[0].needs_approval").value(true))
+                .andExpect(jsonPath("$.reply").value(containsString("确认")))
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turn, "$.id");
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.revision").value(1))
+                .andExpect(jsonPath("$.assets", hasSize(1)));
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/confirm")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("running"))
+                .andExpect(jsonPath("$.steps[0].status").value("queued"));
+
+        awaitTurnSettled(session, sessionId);
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(jsonPath("$[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"));
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(session))
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.assets", hasSize(2)));
+    }
+
+    @Test
+    void mixedPlanMarksApprovalStepWaiting() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        String turn = send(session, sessionId, "先调色再换背景")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("queued"))
+                .andExpect(jsonPath("$.steps[0].status").value("pending"))
+                .andExpect(jsonPath("$.steps[0].needs_approval").value(false))
+                .andExpect(jsonPath("$.steps[1].status").value("waiting"))
+                .andExpect(jsonPath("$.steps[1].needs_approval").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turn, "$.id");
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/confirm")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("running"));
+
+        awaitTurnSettled(session, sessionId);
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(jsonPath("$[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"))
+                .andExpect(jsonPath("$[0].steps[1].status").value("succeeded"));
+    }
+
+    @Test
+    void cancelsQueuedRunWhenCancelingPlan() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String turn = send(session, sessionId, "先水平翻转，再旋转90度")
+                .andReturn().getResponse().getContentAsString();
+        String turnId = JsonPath.read(turn, "$.id");
+
+        var prepared = sessionTools.prepareQueued(userId(session), UUID.fromString(sessionId),
+                new com.lc.aiphotoediting.session.dto.ToolInvokeIn(
+                        "adjust_image", java.util.Map.of("brightness", 0.1)));
+        String runId = prepared.run().id().toString();
+
+        AgentTurn stored = turns.findById(UUID.fromString(turnId)).orElseThrow();
+        java.util.List<java.util.Map<String, Object>> plan = AgentPlan.copy(stored.getPlan());
+        plan.get(0).put("run_id", runId);
+        plan.get(0).put("status", "queued");
+        stored.setPlan(plan);
+        stored.setStatus(com.lc.aiphotoediting.run.RunStatus.running);
+        turns.save(stored);
+
+        mvc.perform(post("/api/sessions/" + sessionId + "/messages/" + turnId + "/cancel")
+                        .cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("canceled"));
+
+        mvc.perform(get("/api/runs/" + runId).cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("canceled"));
+    }
+
+    @Test
     void rejectsWholePlanBeforeExecutingWhenAParamIsInvalid() throws Exception {
         Cookie session = register();
         String sessionId = newSession(session);

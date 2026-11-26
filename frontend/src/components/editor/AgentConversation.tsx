@@ -151,6 +151,11 @@ function StepCard({
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-ink text-xs font-medium">
           {index}. {step.label}
+          {step.needs_approval && current === 'waiting' && (
+            <span className="bg-brand-soft text-brand-strong ml-1.5 rounded-chip px-1 py-0.5 text-[10px]">
+              需确认
+            </span>
+          )}
         </span>
         <span className="text-faint shrink-0 text-[10px] tabular-nums">
           {running ? `${progress}%` : STEP_LABEL[current]}

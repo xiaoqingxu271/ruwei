@@ -17,6 +17,7 @@ export type PlanStep = {
   depends_on: string[]
   run_id: string | null
   status: StepStatus
+  needs_approval: boolean
 }
 
 export type Turn = {

@@ -113,9 +113,14 @@ public class AgentService {
             return save(turn);
         }
 
+        AgentPlan.markApproval(steps, registry);
+        boolean waiting = AgentPlan.hasWaiting(steps);
         turn.setPlan(steps);
-        turn.setReply(AgentPlan.spoken(reply, calls, registry));
-        if (calls.size() == 1) {
+        turn.setReply(waiting && calls.size() == 1
+                ? "「" + registry.labelOf(calls.get(0).tool(), calls.get(0).params())
+                + "」需要确认后再执行，确认后开始。"
+                : AgentPlan.spoken(reply, calls, registry));
+        if (calls.size() == 1 && !waiting) {
             turn.setStatus(RunStatus.running);
             return execute(turns.save(turn), userId);
         }
@@ -129,6 +134,9 @@ public class AgentService {
         if (turn.getStatus() != RunStatus.queued) {
             throw new CannotConfirmTurnException();
         }
+        List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
+        AgentPlan.approve(plan);
+        turn.setPlan(plan);
         turn.setStatus(RunStatus.running);
         return execute(turn, userId);
     }
@@ -139,10 +147,32 @@ public class AgentService {
             throw new CannotCancelTurnException();
         }
         List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
+        cancelRuns(plan);
         AgentPlan.cancelRemaining(plan);
         turn.setPlan(plan);
         turn.setStatus(RunStatus.canceled);
         return save(turn);
+    }
+
+    /**
+     * 取消已提交但未结束的任务；已终态或找不到的 run 忽略，不影响整轮取消。
+     */
+    private void cancelRuns(List<Map<String, Object>> plan) {
+        for (Map<String, Object> step : plan) {
+            String status = AgentPlan.status(step);
+            Object raw = step.get("run_id");
+            if (raw == null || !("queued".equals(status) || AgentPlan.RUNNING.equals(status))) {
+                continue;
+            }
+            try {
+                ToolRun run = runs.load(UUID.fromString(raw.toString()));
+                if (!run.getStatus().isTerminal()) {
+                    runs.cancel(run.getId());
+                }
+            } catch (RuntimeException exception) {
+                // run 已不存在或已结束：继续取消其余步骤
+            }
+        }
     }
 
     public TurnOut retry(UUID userId, UUID sessionId, UUID turnId) {

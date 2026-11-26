@@ -89,14 +89,14 @@
 - [x] 测试：未知依赖、环、非法参数、重复 id
 - [x] 提交信息：`feat: 计划校验`
 
-## M9.2 工具审批门控
+## M9.2 工具审批门控 ✅
 
-- [ ] 单步 `needsApproval` 返回 `queued` + 步骤 `waiting`
-- [ ] 多步计划中审批步骤 `waiting`，确认后置 `pending` + `approved`
-- [ ] `PlanStepOut.needs_approval`，前端显示「待确认」
-- [ ] 取消时撤销已排队 run
-- [ ] 测试：单步审批、混合计划、取消排队任务
-- [ ] 提交信息：`feat: 工具审批门控`
+- [x] 单步 `needsApproval` 返回 `queued` + 步骤 `waiting`
+- [x] 多步计划中审批步骤 `waiting`，确认后置 `pending` + `approved`
+- [x] `PlanStepOut.needs_approval`，前端显示「待确认」
+- [x] 取消时撤销已排队 run
+- [x] 测试：单步审批、混合计划、取消排队任务
+- [x] 提交信息：`feat: 工具审批门控`
 
 ## M9.3 Agent 质量评测
 

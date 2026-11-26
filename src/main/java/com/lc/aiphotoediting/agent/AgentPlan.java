@@ -57,6 +57,7 @@ public final class AgentPlan {
                     : List.of("s" + index));
             step.put("run_id", null);
             step.put("status", PENDING);
+            step.put("approved", false);
             steps.add(step);
         }
         return steps;
@@ -66,6 +67,35 @@ public final class AgentPlan {
      * 计划问题：哪个步骤、为什么。整份计划在落库执行前过一次校验。
      */
     public record Problem(String stepId, String message) {
+    }
+
+    /**
+     * 把需要审批的步骤置为 waiting；整份计划确认后才执行。
+     */
+    public static void markApproval(List<Map<String, Object>> steps, ToolRegistry registry) {
+        for (Map<String, Object> step : steps) {
+            String tool = String.valueOf(step.get("tool"));
+            if (registry.specOf(tool).needsApproval()) {
+                step.put("status", WAITING);
+                step.put("approved", false);
+            }
+        }
+    }
+
+    public static boolean hasWaiting(List<Map<String, Object>> steps) {
+        return steps.stream().anyMatch(step -> WAITING.equals(status(step)));
+    }
+
+    /**
+     * 用户确认计划：待审批步骤转为 pending 并标记已批准。
+     */
+    public static void approve(List<Map<String, Object>> steps) {
+        for (Map<String, Object> step : steps) {
+            if (WAITING.equals(status(step))) {
+                step.put("status", PENDING);
+                step.put("approved", true);
+            }
+        }
     }
 
     /**
