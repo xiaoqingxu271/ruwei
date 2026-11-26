@@ -21,8 +21,8 @@ export default function SessionSidebar({
   const [historyOpen, setHistoryOpen] = useState(false)
 
   return (
-    <aside className="border-line bg-paper flex w-64 shrink-0 flex-col border-r min-[1360px]:w-72 min-[1800px]:w-80">
-      <div className="border-line flex items-center gap-1.5 border-b p-2.5">
+    <aside className="border-line/70 flex w-64 shrink-0 flex-col border-r bg-[#0a0e1a]/90 backdrop-blur-xl min-[1360px]:w-72 min-[1800px]:w-80">
+      <div className="border-line/70 flex items-center gap-1.5 border-b p-2.5">
         <Link
           to="/create"
           className={`${buttonClass({ variant: 'outline' })} flex-1 py-2 text-center text-sm`}

@@ -53,7 +53,7 @@ export default function LayerPanel({
   const onlyToWall = wallOnly(session.document)
 
   return (
-    <aside className="border-line bg-paper scrollbar-slim h-full w-full overflow-y-auto border-l">
+    <aside className="border-line/70 scrollbar-slim h-full w-full overflow-y-auto border-l bg-[#0a0e1a]">
       {panel === 'adjust' && (
         <AdjustForm
           disabled={tools.busy}

@@ -23,7 +23,7 @@ export default function ImageWall({
   onPick: (assetId: string) => void
 }) {
   return (
-    <div className="border-line bg-paper shrink-0 border-t">
+    <div className="border-line/70 shrink-0 border-t bg-[#080b16]/80 backdrop-blur">
       <div className="scrollbar-slim flex scroll-px-4 items-center gap-2 overflow-x-auto px-4 py-3 min-[1600px]:gap-3 min-[1600px]:py-4">
         {assets
           .filter((asset) => asset.kind !== 'mask')
@@ -56,7 +56,7 @@ export default function ImageWall({
                 loading="lazy"
                 className="size-full object-contain transition-transform duration-150 group-hover:scale-[1.03]"
               />
-              <span className="bg-ink/70 absolute right-0 bottom-0 left-0 py-0.5 text-[13px] text-white">
+              <span className="absolute right-0 bottom-0 left-0 bg-black/65 py-0.5 text-[13px] text-white/90">
                 {KIND_LABELS[asset.kind]}
               </span>
             </button>
