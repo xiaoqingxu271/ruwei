@@ -48,7 +48,7 @@ export default function EditorToolbar({
   }
 
   return (
-    <header className="border-line/70 flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b bg-[#080b16]/85 px-3 py-1.5 backdrop-blur-xl min-[1500px]:h-14 min-[1500px]:flex-nowrap min-[1500px]:py-0 min-[1900px]:gap-x-2">
+    <header className="border-line/70 flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b bg-[#111315] px-3 py-1.5 min-[1500px]:h-14 min-[1500px]:flex-nowrap min-[1500px]:py-0 min-[1900px]:gap-x-2">
       <TitleField value={session.title} onCommit={onRename} />
 
       <span className="text-faint hidden shrink-0 text-xs tabular-nums min-[1700px]:block">

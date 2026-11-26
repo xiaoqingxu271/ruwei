@@ -43,7 +43,7 @@ export default function LandingHeader({ account }: { account: string | null }) {
           )}
           <Link
             to={account ? '/create' : '/auth'}
-            className="bg-primary glow-primary flex items-center gap-2 rounded-[11px] px-5 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:brightness-110 active:scale-[0.98]"
+            className="bg-primary flex items-center gap-2 rounded-[11px] px-5 py-2.5 text-sm font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.98]"
           >
             {account ? '进入工作台' : '免费开始'}
             <span aria-hidden>→</span>

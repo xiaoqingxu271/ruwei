@@ -40,14 +40,11 @@ export default function WorkbenchLayout() {
   return (
     <div className="flex h-screen overflow-hidden">
       <nav
-        className="border-line/70 relative z-30 flex w-16 shrink-0 flex-col items-center border-r bg-[#080b16]/85 py-5 backdrop-blur-xl min-[768px]:w-[86px]"
+        className="border-line/70 relative z-30 flex w-16 shrink-0 flex-col items-center border-r bg-[#111315] py-5 min-[768px]:w-[76px]"
         aria-label="工作台"
       >
         <Link to="/" className="mb-7 flex flex-col items-center gap-1" aria-label="返回首页">
           <BrandMark size="md" />
-          <span className="text-gradient hidden text-[13px] font-semibold tracking-[0.08em] min-[768px]:block">
-            Pro
-          </span>
         </Link>
 
         <ul className="flex w-full flex-1 flex-col items-center gap-1.5 px-2.5">
@@ -55,26 +52,25 @@ export default function WorkbenchLayout() {
             const active =
               pathname === item.to ||
               pathname.startsWith(`${item.to}/`) ||
-              (item.to === '/editor' && pathname.startsWith('/candidates'))
+              (item.to === '/create' && pathname.startsWith('/candidates'))
             return (
               <li key={item.to} className="w-full">
                 <NavLink
                   to={item.to}
                   title={item.label}
-                  className={`relative flex w-full flex-col items-center gap-1 rounded-[14px] px-1 py-2.5 text-[13px] transition-colors duration-150 ${
+                  className={`relative flex w-full items-center justify-center rounded-[14px] p-3 text-[13px] transition-colors duration-150 ${
                     active
-                      ? 'bg-brand-soft text-brand-strong'
+                      ? 'bg-soft text-ink'
                       : 'text-faint hover:bg-soft hover:text-ink'
                   }`}
                 >
                   {active && (
                     <span
                       aria-hidden
-                      className="bg-primary absolute top-1/2 left-0 h-6 w-[3px] -translate-y-1/2 rounded-full"
+                      className="absolute top-1/2 -left-2.5 h-6 w-[3px] -translate-y-1/2 rounded-full bg-white/70"
                     />
                   )}
                   <NavIcon path={item.icon} />
-                  <span className="hidden min-[768px]:block">{item.label}</span>
                 </NavLink>
               </li>
             )
@@ -86,19 +82,16 @@ export default function WorkbenchLayout() {
             type="button"
             onClick={signOut}
             title={user ? `${user.username} · 退出登录` : '退出登录'}
-            className="group flex w-full flex-col items-center gap-1.5 rounded-[14px] px-1 py-1.5 transition-colors hover:bg-soft"
+            className="group flex w-full items-center justify-center rounded-[14px] p-1.5 transition-colors hover:bg-soft"
           >
             <span className="relative">
-              <span className="from-brand to-accent text-ink grid size-9 place-items-center rounded-full bg-linear-to-br text-sm font-semibold">
+              <span className="text-ink grid size-9 place-items-center rounded-full border border-white/12 bg-[#232629] text-sm font-semibold">
                 {user?.username.slice(0, 1).toUpperCase() ?? '?'}
               </span>
               <span
                 className="border-canvas bg-success absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2"
                 aria-hidden
               />
-            </span>
-            <span className="text-faint group-hover:text-ink hidden text-[13px] min-[768px]:block">
-              退出
             </span>
           </button>
         </div>

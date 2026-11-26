@@ -23,7 +23,7 @@ export default function ImageWall({
   onPick: (assetId: string) => void
 }) {
   return (
-    <div className="border-line/70 shrink-0 border-t bg-[#080b16]/80 backdrop-blur">
+    <div className="border-line/70 shrink-0 border-t bg-[#111315]">
       <div className="scrollbar-slim flex scroll-px-4 items-center gap-2 overflow-x-auto px-4 py-3 min-[1600px]:gap-3 min-[1600px]:py-4">
         {assets
           .filter((asset) => asset.kind !== 'mask')
@@ -46,8 +46,8 @@ export default function ImageWall({
               }
               className={`bg-canvas group rounded-chip relative size-16 shrink-0 overflow-hidden border-2 transition-all duration-150 disabled:cursor-default min-[1600px]:size-20 ${
                 active
-                  ? 'border-brand shadow-control'
-                  : 'border-line hover:border-brand hover:shadow-control active:scale-[0.97]'
+                  ? 'border-line-strong shadow-control'
+                  : 'border-line hover:border-line-strong hover:shadow-control active:scale-[0.97]'
               }`}
             >
               <img

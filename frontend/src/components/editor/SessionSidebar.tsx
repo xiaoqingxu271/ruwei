@@ -21,7 +21,7 @@ export default function SessionSidebar({
   const [historyOpen, setHistoryOpen] = useState(false)
 
   return (
-    <aside className="border-line/70 flex w-64 shrink-0 flex-col border-r bg-[#0a0e1a]/90 backdrop-blur-xl min-[1360px]:w-72 min-[1800px]:w-80">
+    <aside className="border-line/70 flex w-64 shrink-0 flex-col border-r bg-[#121416] min-[1360px]:w-72 min-[1800px]:w-80">
       <div className="border-line/70 flex items-center gap-1.5 border-b p-2.5">
         <Link
           to="/create"
@@ -104,7 +104,7 @@ function SessionList({ activeId }: { activeId: string }) {
             to={`/editor/${session.id}`}
             className={`rounded-chip block px-2.5 py-2 transition-colors duration-150 ${
               session.id === activeId
-                ? 'bg-brand-soft text-brand-strong'
+                ? 'bg-soft text-ink'
                 : 'text-muted hover:bg-soft hover:text-ink'
             }`}
           >

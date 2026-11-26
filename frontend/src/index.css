@@ -11,24 +11,26 @@
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.375rem;
 
-  /* 深色产品主题：近黑的蓝紫夜空作底，面板比底稍亮，文字逐步变淡 */
-  --color-ink: #edf1ff;
-  --color-muted: #a3aec7;
-  --color-faint: #6e7893;
+  /* 中性石墨主题：不加色相的近黑底 + 中性灰面板，
+     交互色只用一层很浅的灰白，避免蓝紫渐变带来的「AI 味」 */
+  --color-ink: #f0f1f2;
+  --color-muted: #a4a8ad;
+  --color-faint: #71767c;
   --color-line: rgb(255 255 255 / 0.09);
   --color-line-strong: rgb(255 255 255 / 0.18);
-  --color-paper: #0e1323;
-  --color-canvas: #070a13;
+  --color-paper: #16181a;
+  --color-canvas: #0f1012;
   --color-soft: rgb(255 255 255 / 0.05);
-  --color-dark: #05070e;
+  --color-dark: #08090a;
 
-  --color-brand: #5b7cfa;
-  --color-brand-strong: #9db4ff;
-  --color-brand-soft: rgb(91 124 250 / 0.16);
-  --color-accent: #a48bff;
+  /* brand 保留为功能色（焦点、选中、链接），但压到接近中性 */
+  --color-brand: #a9b2ba;
+  --color-brand-strong: #dfe4e8;
+  --color-brand-soft: rgb(255 255 255 / 0.07);
+  --color-accent: #c9ced3;
 
-  --color-danger: #ff8080;
-  --color-success: #4ade9b;
+  --color-danger: #df8585;
+  --color-success: #69a887;
 
   --radius-chip: 9px;
   --radius-card: 18px;
@@ -121,16 +123,10 @@
 
   body {
     @apply bg-canvas text-ink font-sans antialiased;
-    background-image:
-      radial-gradient(58% 46% at 50% -8%, rgb(79 123 255 / 0.22), transparent 62%),
-      radial-gradient(36% 32% at 88% 4%, rgb(139 92 246 / 0.16), transparent 70%),
-      radial-gradient(30% 30% at 6% 14%, rgb(34 211 238 / 0.09), transparent 70%);
-    background-attachment: fixed;
   }
 
-  /* 深色界面默认给输入框一个可读的底与占位色 */
   ::selection {
-    background: rgb(91 124 250 / 0.4);
+    background: rgb(255 255 255 / 0.22);
   }
 
   ::-webkit-scrollbar {
@@ -162,8 +158,8 @@
   input[type='range']::-webkit-slider-thumb {
     @apply -mt-1.5 size-4 appearance-none rounded-full border;
     border-color: rgb(255 255 255 / 0.9);
-    background: var(--color-brand);
-    box-shadow: 0 0 0 4px rgb(91 124 250 / 0.18);
+    background: #e6e8ea;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
     transition:
       transform 0.15s var(--ease-soft),
       box-shadow 0.15s var(--ease-soft);
@@ -171,7 +167,7 @@
 
   input[type='range']:hover::-webkit-slider-thumb {
     @apply scale-110;
-    box-shadow: 0 0 0 6px rgb(91 124 250 / 0.24);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.55);
   }
 
   input[type='range']:active::-webkit-slider-thumb {
@@ -231,48 +227,18 @@
   }
 }
 
-/* 主按钮与强调块共用的蓝紫渐变 */
+/* 主按钮：中性浅灰底 + 深色字，需要搭配 text-[#0d0f11] 使用 */
 @utility bg-primary {
-  background-image: linear-gradient(118deg, #4f7bff 0%, #7c6bff 52%, #a855f7 100%);
+  background-color: #e8eaec;
 }
 
-@utility text-gradient {
-  background-image: linear-gradient(100deg, #cfe0ff 6%, #9bb6ff 44%, #c7a6ff 86%);
-  background-clip: text;
-  color: transparent;
-}
-
-@utility glow-primary {
-  box-shadow:
-    0 12px 34px -12px rgb(91 124 250 / 0.65),
-    0 2px 12px -4px rgb(168 85 247 / 0.4);
-}
-
-/* 玻璃质感卡片：原型里所有面板都是半透明+细边 */
+/* 面板：实心中性灰，去掉半透明与模糊，避免玻璃拟态的「AI 味」 */
 @utility glass {
-  background-color: rgb(255 255 255 / 0.035);
-  border: 1px solid rgb(255 255 255 / 0.08);
-  backdrop-filter: blur(16px);
+  background-color: #15171a;
+  border: 1px solid rgb(255 255 255 / 0.07);
 }
 
 @utility glass-strong {
-  background-color: rgb(14 19 35 / 0.86);
-  border: 1px solid rgb(255 255 255 / 0.1);
-  backdrop-filter: blur(20px);
-}
-
-/* 首屏顶部光晕 */
-@utility bg-glow {
-  background:
-    radial-gradient(50% 58% at 50% 0%, rgb(79 123 255 / 0.3), transparent 70%),
-    radial-gradient(30% 40% at 82% 8%, rgb(168 85 247 / 0.2), transparent 72%);
-}
-
-/* 网格底纹，向下淡出以免干扰正文 */
-@utility bg-grid {
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: radial-gradient(72% 62% at 50% 0%, #000 8%, transparent 100%);
+  background-color: #181a1d;
+  border: 1px solid rgb(255 255 255 / 0.09);
 }

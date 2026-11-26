@@ -35,7 +35,7 @@ export default function CandidatesPage() {
       <Centered title="生成失败" hint={error ?? '未知原因'}>
         <Link
           to="/create"
-          className="bg-primary glow-primary mt-5 rounded-[11px] px-5 py-2.5 text-sm font-semibold text-white"
+          className="bg-primary mt-5 rounded-[11px] px-5 py-2.5 text-sm font-semibold text-[#0d0f11]"
         >
           返回重试
         </Link>
@@ -48,8 +48,8 @@ export default function CandidatesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1240px] px-7 py-8 min-[1600px]:px-10 min-[1600px]:py-10">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1720px] px-6 py-8 sm:px-8 lg:px-10 lg:py-10">
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-ink text-[32px] leading-tight font-semibold tracking-tight min-[1600px]:text-[38px]">
             选出一张
@@ -62,14 +62,14 @@ export default function CandidatesPage() {
           type="button"
           disabled={!picked || createSession.isPending}
           onClick={adopt}
-          className="bg-primary glow-primary flex shrink-0 items-center gap-2 rounded-[11px] px-6 py-3 text-sm font-semibold text-white transition-all duration-150 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
+          className="bg-primary flex shrink-0 items-center gap-2 rounded-[11px] px-6 py-3 text-sm font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
         >
-          {createSession.isPending ? '打开中…' : picked ? '进入编辑' : '先点选一张'}
+          {createSession.isPending ? '打开中…' : '进入编辑'}
           <span aria-hidden>→</span>
         </button>
       </header>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
         {candidates.map((asset, index) => (
           <Candidate
             key={asset.id}
@@ -110,29 +110,37 @@ function Candidate({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`group relative block overflow-hidden rounded-[18px] border-2 bg-[#0b101d] text-left transition-all duration-200 ${
+      className={`group relative block overflow-hidden rounded-[18px] border-2 bg-paper text-left transition-all duration-200 ${
         selected
-          ? 'border-brand shadow-[0_24px_60px_-24px_rgb(91_124_250/0.75)]'
-          : 'border-white/10 hover:-translate-y-0.5 hover:border-white/25'
+          ? 'border-white/60 shadow-[0_0_0_1px_rgb(255_255_255/0.16)]'
+          : 'border-white/10 shadow-[0_16px_45px_-30px_rgb(0_0_0/0.9)] hover:-translate-y-0.5 hover:border-white/25'
       }`}
     >
-      <img
-        src={asset.url}
-        alt={`候选图 ${index + 1}`}
-        loading="lazy"
-        className="block max-h-[52vh] w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
-      />
+      <span className="relative block aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/10] lg:aspect-auto lg:h-[clamp(240px,30vh,390px)]">
+        <img
+          src={asset.url}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 size-full scale-110 object-cover opacity-30 blur-2xl"
+        />
+        <img
+          src={asset.url}
+          alt={`候选图 ${index + 1}`}
+          loading="lazy"
+          className="relative size-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
+        />
+      </span>
 
       <span
         className={`absolute top-3 left-3 grid size-8 place-items-center rounded-[9px] text-[13px] font-semibold tabular-nums backdrop-blur ${
-          selected ? 'bg-brand text-white' : 'bg-black/55 text-white/85'
+          selected ? 'bg-white/90 text-[#0d0f11]' : 'bg-black/55 text-white/85'
         }`}
       >
         {index + 1}
       </span>
 
       {selected && (
-        <span className="bg-primary absolute top-3 right-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium text-white">
+        <span className="bg-primary absolute top-3 right-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium text-[#0d0f11]">
           ✓ 已选
         </span>
       )}

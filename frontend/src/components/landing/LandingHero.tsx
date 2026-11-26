@@ -46,20 +46,16 @@ export default function LandingHero({
   }
 
   return (
-    <section className="relative isolate overflow-hidden pt-28 pb-14 sm:pt-32">
-      <div className="bg-glow absolute inset-x-0 -top-32 h-[720px]" aria-hidden />
-      <div className="bg-grid absolute inset-x-0 -top-24 h-[720px] opacity-70" aria-hidden />
-      <Stars />
-
+    <section className="relative isolate overflow-hidden pt-20 pb-10 sm:pt-24">
       {/* 左右悬浮窗口：宽屏出现，窄屏让位给标题与输入框 */}
       <div
-        className="animate-rise pointer-events-none absolute top-[152px] left-2 hidden origin-top-left scale-[0.72] opacity-90 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[140px] min-[1700px]:left-[3%] min-[1700px]:scale-100"
+        className="animate-rise pointer-events-none absolute top-[126px] left-2 hidden origin-top-left scale-[0.72] opacity-95 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[122px] min-[1700px]:left-[6%] min-[1700px]:scale-100"
         style={{ animationDelay: '300ms' }}
       >
         <EditorWindow />
       </div>
       <div
-        className="animate-rise pointer-events-none absolute top-[144px] right-2 hidden origin-top-right scale-[0.72] opacity-90 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[130px] min-[1700px]:right-[3%] min-[1700px]:scale-100"
+        className="animate-rise pointer-events-none absolute top-[122px] right-2 hidden origin-top-right scale-[0.72] opacity-95 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[118px] min-[1700px]:right-[6%] min-[1700px]:scale-100"
         style={{ animationDelay: '380ms' }}
       >
         <ResultWindow />
@@ -70,7 +66,7 @@ export default function LandingHero({
           className="glass text-muted animate-rise inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px]"
           style={{ animationDelay: '40ms' }}
         >
-          <span className="bg-brand size-1.5 rounded-full shadow-[0_0_10px_2px_rgb(91_124_250/0.9)]" aria-hidden />
+          <span className="bg-muted size-1.5 rounded-full" aria-hidden />
           面向电商运营与内容创作者
         </p>
 
@@ -79,12 +75,8 @@ export default function LandingHero({
           style={{ animationDelay: '120ms' }}
         >
           一句话，交付
-          <span className="relative mx-1.5 inline-block whitespace-nowrap">
-            <span
-              className="bg-primary absolute inset-x-[-10px] inset-y-[4%] -skew-x-6 rounded-[12px] shadow-[0_18px_50px_-16px_rgb(91_124_250/0.9)]"
-              aria-hidden
-            />
-            <span className="relative text-white">可上架</span>
+          <span className="bg-primary mx-1.5 inline-block rounded-[12px] px-2 py-0.5 whitespace-nowrap text-[#0d0f11]">
+            可上架
           </span>
           的商品物料
         </h1>
@@ -96,7 +88,7 @@ export default function LandingHero({
           描述需求即可从零生成，也可上传商品图继续编辑。抠图、换背景、局部精修、扩图、图层拆分与多尺寸导出，全部由智能体自动编排。
         </p>
 
-        <div className="animate-rise mx-auto mt-9 max-w-[780px]" style={{ animationDelay: '280ms' }}>
+        <div className="animate-rise mx-auto mt-7 max-w-[780px]" style={{ animationDelay: '280ms' }}>
           <PromptComposer
             value={prompt}
             onChange={setPrompt}
@@ -117,7 +109,7 @@ export default function LandingHero({
               key={scenario.label}
               type="button"
               onClick={() => pick(scenario.prompt)}
-              className="glass text-muted hover:border-brand/50 hover:text-ink rounded-full px-3.5 py-1.5 text-[13px] transition-colors"
+              className="glass text-muted hover:border-line-strong hover:text-ink rounded-full px-3.5 py-1.5 text-[13px] transition-colors"
             >
               {scenario.label}
             </button>
@@ -125,7 +117,7 @@ export default function LandingHero({
         </div>
 
         <ul
-          className="text-faint animate-rise mt-9 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px]"
+          className="text-faint animate-rise mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px]"
           style={{ animationDelay: '440ms' }}
         >
           {FACTS.map((fact) => (
@@ -137,36 +129,5 @@ export default function LandingHero({
         </ul>
       </div>
     </section>
-  )
-}
-
-/** 首屏星点：位置固定，避免每次渲染抖动。 */
-function Stars() {
-  const stars = [
-    { top: '12%', left: '8%', size: 2 },
-    { top: '18%', left: '82%', size: 2 },
-    { top: '30%', left: '4%', size: 1 },
-    { top: '8%', left: '48%', size: 1 },
-    { top: '42%', left: '92%', size: 1 },
-    { top: '54%', left: '10%', size: 1 },
-    { top: '66%', left: '86%', size: 2 },
-    { top: '72%', left: '46%', size: 1 },
-  ]
-  return (
-    <div className="pointer-events-none absolute inset-0" aria-hidden>
-      {stars.map((star) => (
-        <span
-          key={`${star.top}-${star.left}`}
-          className="absolute rounded-full bg-white/50"
-          style={{
-            top: star.top,
-            left: star.left,
-            width: star.size * 3,
-            height: star.size * 3,
-            opacity: star.size === 2 ? 0.6 : 0.35,
-          }}
-        />
-      ))}
-    </div>
   )
 }

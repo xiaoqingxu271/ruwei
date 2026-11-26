@@ -52,7 +52,7 @@ export default function AgentConversation({ sessionId }: { sessionId: string }) 
 function TurnBlock({ turn, sessionId }: { turn: Turn; sessionId: string }) {
   return (
     <div className="space-y-2">
-      <p className="bg-brand-soft text-brand-strong ml-6 rounded-[12px] px-3 py-2 text-xs leading-relaxed">
+      <p className="bg-soft text-ink ml-6 rounded-[12px] px-3 py-2 text-xs leading-relaxed">
         {turn.goal}
       </p>
 
@@ -152,7 +152,7 @@ function StepCard({
         <span className="text-ink text-xs font-medium">
           {index}. {step.label}
           {step.needs_approval && current === 'waiting' && (
-            <span className="bg-brand-soft text-brand-strong ml-1.5 rounded-chip px-1 py-0.5 text-[13px]">
+            <span className="bg-soft text-ink ml-1.5 rounded-chip px-1 py-0.5 text-[13px]">
               需确认
             </span>
           )}

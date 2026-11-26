@@ -71,11 +71,11 @@ export default function CreatePage() {
       </section>
 
       <div className="glass mt-10 flex flex-wrap items-center justify-between gap-4 rounded-[18px] px-7 py-6">
-        <p className="text-gradient text-[22px] leading-snug font-semibold italic">
+        <p className="text-ink text-[22px] leading-snug font-semibold">
           <span className="block">每一个想法，</span>
           <span className="block">都值得被看见。</span>
         </p>
-        <p className="text-faint text-sm">Pro 创作 · 让想象力更自由 ✦</p>
+        <p className="text-faint text-sm">智能体协作 · 从想法到成品，一步到位</p>
       </div>
     </div>
   )

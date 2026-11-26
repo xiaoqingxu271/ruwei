@@ -50,7 +50,9 @@ export default function Button({
       )}
       {running && (
         <span
-          className="bg-brand-strong/60 absolute bottom-0 left-0 h-[2px]"
+          className={`absolute bottom-0 left-0 h-[2px] ${
+            variant === 'solid' ? 'bg-black/30' : 'bg-brand-strong/60'
+          }`}
           style={{ width: `${Math.max(filled, 4)}%` }}
         />
       )}

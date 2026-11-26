@@ -40,7 +40,7 @@ function Picker() {
       ) : groups.length === 0 ? (
         <p className="text-faint text-sm">
           还没有可导出的会话，先到
-          <Link to="/create" className="text-brand-strong mx-1">
+          <Link to="/create" className="text-ink mx-1 underline">
             创作
           </Link>
           打开一张图。
@@ -81,7 +81,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
           {isError ? '回到列表另选一个会话。' : '正在读取画布与素材'}
         </p>
         {isError && (
-          <Link to="/marketing" className="text-brand-strong mt-4 text-sm">
+          <Link to="/marketing" className="text-ink mt-4 text-sm">
             返回导出物料
           </Link>
         )}
@@ -162,7 +162,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
           onChange={(event) => setCopy(event.target.value)}
           disabled={tools.busy}
           placeholder="可选：海报文案或补充要求，例如「新品首发 限时 8 折」"
-          className="border-line text-ink placeholder:text-faint focus:border-brand/60 mb-4 w-full rounded-[11px] border bg-white/[0.03] px-4 py-2.5 text-sm outline-none transition-colors"
+          className="border-line text-ink placeholder:text-faint focus:border-line-strong mb-4 w-full rounded-[11px] border bg-white/[0.03] px-4 py-2.5 text-sm outline-none transition-colors"
         />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           {MARKETING_KINDS.map((item) => (
@@ -194,7 +194,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
             type="button"
             disabled={tools.busy}
             onClick={() => tools.invoke('prepare_delivery_sizes')}
-            className="bg-primary glow-primary rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40"
+            className="bg-primary rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-[#0d0f11] transition-colors hover:bg-white disabled:opacity-40"
           >
             {deliveryRunning() ? '生成中…' : '生成 1:1 / 4:5 / 9:16'}
           </button>
@@ -278,7 +278,7 @@ function SessionSwitch({ currentId }: { currentId: string }) {
     <select
       value={currentId}
       onChange={(event) => navigate(`/marketing/${event.target.value}`)}
-      className="border-line text-ink max-w-44 shrink-0 truncate rounded-[10px] border bg-[#0b101d] px-3 py-2 text-[13px]"
+      className="border-line text-ink max-w-44 shrink-0 truncate rounded-[10px] border bg-paper px-3 py-2 text-[13px]"
       aria-label="切换会话"
     >
       {sessions.map((item) => (
@@ -314,7 +314,7 @@ function KindCard({
 }) {
   return (
     <div className="glass flex flex-col overflow-hidden rounded-[16px]">
-      <div className="relative h-[104px] overflow-hidden bg-[radial-gradient(90%_100%_at_20%_0%,rgb(91_124_250/0.3),transparent_65%),radial-gradient(70%_80%_at_90%_100%,rgb(168_85_247/0.22),transparent_70%)]">
+      <div className="bg-soft relative h-[104px] overflow-hidden">
         <span className="absolute inset-0 grid place-items-center">
           <svg viewBox="0 0 24 24" fill="none" className="size-9 text-white/35" aria-hidden>
             <path
@@ -334,7 +334,7 @@ function KindCard({
             type="button"
             disabled={disabled}
             onClick={onGenerate}
-            className="border-line text-ink hover:border-brand/60 hover:text-brand-strong rounded-[8px] border px-3 py-1 text-[13px] font-medium transition-colors disabled:opacity-40"
+            className="border-line text-ink hover:border-line-strong rounded-[8px] border px-3 py-1 text-[13px] font-medium transition-colors disabled:opacity-40"
           >
             {running ? '生成中…' : '生成'}
           </button>
@@ -387,7 +387,7 @@ function PackList({
             type="button"
             disabled={disabled || selected.length === 0}
             onClick={onDownload}
-            className="bg-primary glow-primary rounded-[10px] px-4 py-2 text-[13px] font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40"
+            className="bg-primary rounded-[10px] px-4 py-2 text-[13px] font-semibold text-[#0d0f11] transition-colors hover:bg-white disabled:opacity-40"
           >
             {packing ? '处理中…' : `打包 ${selected.length} 张`}
           </button>
@@ -408,7 +408,7 @@ function PackList({
                   aria-pressed={active}
                   className={`w-full overflow-hidden rounded-[14px] border-2 text-left transition-colors ${
                     active
-                      ? 'border-brand bg-brand-soft'
+                      ? 'border-line-strong bg-soft'
                       : 'border-line bg-white/[0.02] hover:border-line-strong'
                   }`}
                 >
@@ -417,7 +417,7 @@ function PackList({
                     <span
                       className={`absolute top-2 left-2 grid size-6 place-items-center rounded-full border-2 ${
                         active
-                          ? 'border-brand bg-brand text-white'
+                          ? 'border-line-strong bg-primary text-[#0d0f11]'
                           : 'border-white/70 bg-black/35 text-transparent'
                       }`}
                       aria-hidden
@@ -430,7 +430,7 @@ function PackList({
                   </div>
                   <p
                     className={`px-2.5 py-2 text-[13px] tabular-nums ${
-                      active ? 'text-brand-strong' : 'text-muted'
+                      active ? 'text-ink' : 'text-muted'
                     }`}
                   >
                     {asset.width} × {asset.height}
@@ -442,7 +442,7 @@ function PackList({
           })}
 
           <li className="glass flex flex-col justify-center gap-2 rounded-[14px] p-4">
-            <span className="text-brand-strong grid size-10 place-items-center rounded-[10px] bg-brand-soft">
+            <span className="text-muted bg-soft grid size-10 place-items-center rounded-[10px]">
               <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
                 <path
                   d="M6 3h8l4 4v14H6V3ZM14 3v4h4"

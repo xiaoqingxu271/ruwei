@@ -6,7 +6,7 @@ const GLYPH_SIZE = {
   lg: 'size-14 rounded-[16px]',
 } as const
 
-/** 品牌标识：蓝紫渐变方块 + 白色图层符号，落地页、登录页与工作台共用一处。 */
+/** 品牌标识：中性灰方块 + 白色图层符号，落地页、登录页与工作台共用一处。 */
 export default function BrandMark({
   size = 'md',
   className = '',
@@ -19,7 +19,7 @@ export default function BrandMark({
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <span
-        className={`bg-primary glow-primary text-white grid shrink-0 place-items-center ${GLYPH_SIZE[size]}`}
+        className={`grid shrink-0 place-items-center border border-white/12 bg-[#232629] text-[#f2f3f4] ${GLYPH_SIZE[size]}`}
         aria-hidden
       >
         <svg viewBox="0 0 24 24" fill="none" className="size-[58%]">

@@ -53,7 +53,7 @@ export default function LayerPanel({
   const onlyToWall = wallOnly(session.document)
 
   return (
-    <aside className="border-line/70 scrollbar-slim h-full w-full overflow-y-auto border-l bg-[#0a0e1a]">
+    <aside className="border-line/70 scrollbar-slim h-full w-full overflow-y-auto border-l bg-[#131517]">
       {panel === 'adjust' && (
         <AdjustForm
           disabled={tools.busy}
@@ -235,7 +235,7 @@ function LayerRow({
   return (
     <li
       className={`rounded-control flex items-center border transition-all duration-150 ${
-        active ? 'border-brand bg-brand-soft' : 'border-line hover:border-line-strong hover:bg-soft'
+        active ? 'border-line-strong bg-soft' : 'border-line hover:border-line-strong hover:bg-soft'
       } ${layer.visible ? '' : 'opacity-50'}`}
     >
       <button

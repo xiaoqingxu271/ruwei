@@ -61,12 +61,12 @@ export default function PromptComposer({
         event.preventDefault()
         onSubmit()
       }}
-      className="from-white/30 via-brand/50 to-accent/40 relative rounded-[20px] bg-linear-to-br p-px shadow-[0_30px_90px_-32px_rgb(79_123_255/0.75)]"
+      className="border-line-strong bg-paper shadow-card relative rounded-[20px] border p-2.5"
     >
-      <div className="rounded-[19px] bg-[#0b101f]/95 p-2.5 backdrop-blur-xl">
+      <div>
         <textarea
           ref={inputRef}
-          rows={3}
+          rows={2}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -96,7 +96,7 @@ export default function PromptComposer({
             </span>
             <button
               type="submit"
-              className="bg-primary glow-primary flex items-center gap-2 rounded-[10px] px-5 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:brightness-110 active:scale-[0.98]"
+              className="bg-primary flex items-center gap-2 rounded-[10px] px-5 py-2.5 text-sm font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.98]"
             >
               {submitLabel}
               <SubmitIcon />

@@ -68,23 +68,18 @@ export default function AuthPage() {
       </Link>
 
       <div className="glass-strong shadow-panel relative z-10 w-full max-w-[500px] rounded-[28px] px-10 py-11 sm:px-12">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-10 -top-px h-px bg-linear-to-r from-transparent via-white/50 to-transparent"
-        />
-
         <div className="flex flex-col items-center text-center">
           <BrandMark size="lg" />
-          <p className="text-gradient mt-4 text-[22px] font-semibold tracking-wide">
+          <p className="text-ink mt-4 text-[22px] font-semibold tracking-wide">
             AI 修图智能体
           </p>
 
           <div className="mt-5 flex w-full items-center gap-3">
-            <span aria-hidden className="h-px flex-1 bg-linear-to-r from-transparent to-white/25" />
+            <span aria-hidden className="bg-line h-px flex-1" />
             <h1 className="text-ink text-[30px] leading-none font-semibold tracking-[0.06em]">
               {copy.title}
             </h1>
-            <span aria-hidden className="h-px flex-1 bg-linear-to-l from-transparent to-white/25" />
+            <span aria-hidden className="bg-line h-px flex-1" />
           </div>
         </div>
 
@@ -134,7 +129,7 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={action.isPending}
-            className="bg-primary glow-primary rounded-control text-ink focus-visible:outline-brand mt-2 w-full py-3.5 text-[15px] font-semibold transition-all duration-150 hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+            className="bg-primary rounded-control mt-2 w-full py-3.5 text-[15px] font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {action.isPending ? '处理中…' : copy.submit}
           </button>
@@ -145,7 +140,7 @@ export default function AuthPage() {
           <button
             type="button"
             onClick={switchMode}
-            className="text-brand-strong hover:text-ink ml-1 font-medium transition-colors"
+            className="text-ink hover:text-white ml-1 font-medium underline transition-colors"
           >
             {copy.switchHint.split('？')[1]}
           </button>
@@ -155,20 +150,13 @@ export default function AuthPage() {
   )
 }
 
-/** 登录页背景：深空光晕 + 细网格 + 两条轨道弧线，纯 CSS，不依赖图片。 */
+/** 登录页背景：只有一层很浅的中性明暗过渡，不做光晕与轨道装饰。 */
 function AuthBackdrop() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      <div className="bg-grid absolute inset-x-0 top-0 h-full opacity-60" />
-      <div className="absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(79_123_255/0.35),transparent)] blur-2xl" />
-      <div className="absolute -right-24 bottom-0 h-[420px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgb(168_85_247/0.28),transparent)] blur-2xl" />
-      <div className="absolute -bottom-32 -left-24 h-[420px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgb(34_211_238/0.14),transparent)] blur-2xl" />
-      <div className="border-brand/25 absolute top-1/2 left-1/2 h-[720px] w-[1180px] -translate-x-1/2 -translate-y-1/2 rotate-[-14deg] rounded-[50%] border" />
-      <div className="border-accent/20 absolute top-1/2 left-1/2 h-[880px] w-[1420px] -translate-x-1/2 -translate-y-1/2 rotate-[10deg] rounded-[50%] border" />
-      <span className="bg-brand absolute top-[26%] left-[16%] size-1.5 rounded-full shadow-[0_0_12px_3px_rgb(91_124_250/0.8)]" />
-      <span className="bg-accent absolute top-[18%] right-[22%] size-1 rounded-full shadow-[0_0_10px_3px_rgb(164_139_255/0.7)]" />
-      <span className="bg-white/70 absolute bottom-[26%] left-[26%] size-1 rounded-full" />
-    </div>
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_55%_at_50%_0%,rgb(255_255_255/0.05),transparent_72%)]"
+    />
   )
 }
 
@@ -209,7 +197,7 @@ function Field({
           placeholder={placeholder}
           required
           {...rules}
-          className="border-line bg-soft text-ink placeholder:text-faint focus:border-brand/70 focus:ring-brand/25 rounded-control w-full border py-3.5 pr-11 pl-11 text-sm outline-none transition-colors focus:ring-2"
+          className="border-line bg-soft text-ink placeholder:text-faint focus:border-line-strong rounded-control w-full border py-3.5 pr-11 pl-11 text-sm outline-none transition-colors focus:ring-1 focus:ring-white/20"
         />
         {password && (
           <button

@@ -42,12 +42,12 @@ export default function ImageDropzone({ onFile, disabled, hint, multiple, compac
           if (multiple) files.forEach((file) => accept(file))
           else accept(files[0])
         }}
-        className={`group border-line-strong/70 hover:border-brand/70 flex w-full rounded-[18px] border border-dashed bg-white/[0.02] transition-colors disabled:opacity-50 ${
-          dragging ? 'border-brand bg-brand-soft' : ''
+        className={`group border-line-strong/70 hover:border-line-strong flex w-full rounded-[18px] border border-dashed bg-white/[0.02] transition-colors disabled:opacity-50 ${
+          dragging ? 'border-white/45 bg-white/[0.06]' : ''
         } ${compact ? 'flex-col items-center gap-2 px-4 py-6 text-center' : 'items-center gap-4 px-8 py-9'}`}
       >
         <span
-          className={`bg-primary/15 text-brand-strong grid shrink-0 place-items-center rounded-full ${
+          className={`bg-soft text-muted group-hover:text-ink grid shrink-0 place-items-center rounded-full transition-colors ${
             compact ? 'size-10' : 'size-12'
           }`}
         >

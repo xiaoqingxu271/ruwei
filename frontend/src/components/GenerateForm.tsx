@@ -37,18 +37,13 @@ export default function GenerateForm({
       }}
       className="glass rounded-panel relative overflow-hidden p-5 min-[1500px]:p-6"
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 right-10 h-48 w-72 rounded-full bg-[radial-gradient(closest-side,rgb(91_124_250/0.28),transparent)] blur-xl"
-      />
-
       <div className="relative flex items-start justify-between gap-4">
         <div>
           <h2 className="text-ink text-lg font-semibold">生成画面</h2>
-          <p className="text-muted mt-1 text-sm">用文字描述你想要的画面，AI 为你生成高质量图片</p>
+          <p className="text-muted mt-1 text-sm">用文字描述你想要的画面，为你生成高质量图片</p>
         </div>
-        <p className="text-brand-strong hidden shrink-0 text-sm italic opacity-80 min-[1500px]:block">
-          ✦ 好灵感，看得见。
+        <p className="text-faint hidden shrink-0 text-sm min-[1500px]:block">
+          想清楚，写下来，就能出图
         </p>
       </div>
 
@@ -101,11 +96,11 @@ export default function GenerateForm({
           <button
             type="submit"
             disabled={!canSubmit}
-            className="bg-primary glow-primary flex items-center gap-2 rounded-[10px] px-8 py-2.5 text-[15px] font-semibold text-white transition-all duration-150 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
+            className="bg-primary flex items-center gap-2 rounded-[10px] px-8 py-2.5 text-[15px] font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
           >
             {pending ? '提交中…' : '生成'}
-            <span aria-hidden className="text-white/80">
-              ✦
+            <span aria-hidden className="opacity-60">
+              →
             </span>
           </button>
         </div>
@@ -153,7 +148,7 @@ function Segmented<T extends string | number>({
             aria-pressed={option.value === value}
             className={`rounded-[9px] px-3 py-1.5 text-[13px] font-medium transition-all duration-150 active:scale-95 ${
               option.value === value
-                ? 'border-brand/60 bg-brand/85 border text-white shadow-[0_6px_18px_-8px_rgb(91_124_250/0.9)]'
+                ? 'border-line-strong bg-primary border text-[#0d0f11]'
                 : 'border-line text-muted hover:border-line-strong hover:text-ink border'
             }`}
           >

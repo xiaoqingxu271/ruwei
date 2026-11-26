@@ -209,7 +209,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
 /** 对话收起后留一条窄栏，小屏用户随时能把画布放大再点回来。 */
 function ChatRail({ onExpand }: { onExpand: () => void }) {
   return (
-    <aside className="border-line/70 flex w-10 shrink-0 flex-col items-center border-r bg-[#080b16]/85 py-2.5 backdrop-blur">
+    <aside className="border-line/70 flex w-10 shrink-0 flex-col items-center border-r bg-[#111315] py-2.5">
       <button
         type="button"
         onClick={onExpand}

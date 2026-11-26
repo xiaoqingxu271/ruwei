@@ -7,7 +7,7 @@ export default function AssetCard({ asset, onSelect }: { asset: Asset; onSelect?
       type="button"
       onClick={onSelect}
       title="点击打开编辑"
-      className="border-line bg-canvas/60 hover:border-brand/60 group overflow-hidden rounded-[14px] border text-left transition-colors"
+      className="border-line bg-canvas/60 hover:border-line-strong group overflow-hidden rounded-[14px] border text-left transition-colors"
     >
       <div className="relative aspect-square">
         <img

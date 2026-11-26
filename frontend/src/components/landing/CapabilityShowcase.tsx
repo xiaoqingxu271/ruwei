@@ -31,7 +31,7 @@ export default function CapabilityShowcase() {
             className="glass group rounded-[18px] p-5 transition-colors hover:border-white/15"
           >
             <div className="flex items-start gap-4">
-              <span className="bg-primary/15 text-brand-strong group-hover:bg-primary group-hover:text-white grid size-11 shrink-0 place-items-center rounded-[12px] transition-colors">
+              <span className="bg-soft text-muted group-hover:bg-white/10 group-hover:text-ink grid size-11 shrink-0 place-items-center rounded-[12px] transition-colors">
                 <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
                   <path
                     d={item.path}

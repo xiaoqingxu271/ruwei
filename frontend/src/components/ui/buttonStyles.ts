@@ -16,16 +16,16 @@ const ICON_SHAPE: Record<ButtonSize, string> = {
 
 const IDLE: Record<ButtonVariant, string> = {
   ghost: 'text-muted hover:bg-soft hover:text-ink',
-  solid: 'bg-primary text-white glow-primary hover:brightness-110',
+  solid: 'bg-primary text-[#0d0f11] hover:bg-white',
   outline: 'border-line text-muted hover:border-line-strong hover:bg-soft hover:text-ink border',
   icon: 'text-muted hover:bg-soft hover:text-ink',
 }
 
 const ON: Record<ButtonVariant, string> = {
-  ghost: 'bg-brand-soft text-brand-strong',
-  solid: 'bg-primary text-white glow-primary',
-  outline: 'border-brand/60 bg-brand-soft text-brand-strong border',
-  icon: 'bg-brand-soft text-brand-strong',
+  ghost: 'bg-soft text-ink',
+  solid: 'bg-primary text-[#0d0f11]',
+  outline: 'border-line-strong bg-soft text-ink border',
+  icon: 'bg-soft text-ink',
 }
 
 export type ButtonLook = {

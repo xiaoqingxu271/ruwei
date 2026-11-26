@@ -627,7 +627,7 @@ function TextEditor({
           finish(null)
         }
       }}
-      className="border-brand bg-paper text-ink absolute z-10 resize-none border px-1 py-0.5 outline-none"
+      className="border-line-strong bg-paper text-ink absolute z-10 resize-none border px-1 py-0.5 outline-none"
       style={{
         left: view.x + layer.transform.x * view.scale,
         top: view.y + layer.transform.y * view.scale,
