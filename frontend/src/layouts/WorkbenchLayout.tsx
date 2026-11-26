@@ -30,9 +30,9 @@ export default function WorkbenchLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <nav className="relative z-30 w-16 shrink-0" aria-label="工作台">
-        <div className="group border-line bg-paper absolute inset-y-0 left-0 flex w-16 flex-col overflow-hidden border-r py-4 transition-[width,box-shadow] duration-200 hover:w-52 hover:shadow-panel">
-          <BrandMark size="sm" className="mb-6 px-5">
+      <nav className="relative z-30 w-14 shrink-0" aria-label="工作台">
+        <div className="group border-line bg-paper absolute inset-y-0 left-0 flex w-14 flex-col overflow-hidden border-r py-4 transition-[width,box-shadow] duration-200 hover:w-52 hover:shadow-panel">
+          <BrandMark size="sm" className="mb-6 px-4">
             <span className="text-ink truncate text-sm font-semibold opacity-0 transition-opacity group-hover:opacity-100">
               AI 修图智能体
             </span>

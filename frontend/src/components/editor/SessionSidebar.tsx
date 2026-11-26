@@ -10,13 +10,19 @@ import { errorMessage } from '@/hooks/useAuth'
 import { useSessions } from '@/hooks/useSessions'
 import { formatDateTime } from '@/lib/format'
 
-export default function SessionSidebar({ activeId }: { activeId: string }) {
+export default function SessionSidebar({
+  activeId,
+  onCollapse,
+}: {
+  activeId: string
+  onCollapse: () => void
+}) {
   // 历史对话默认收起，尽量把纵向空间留给当前对话
   const [historyOpen, setHistoryOpen] = useState(false)
 
   return (
-    <aside className="border-line bg-paper flex w-72 shrink-0 flex-col border-r">
-      <div className="border-line flex items-center gap-2 border-b p-3">
+    <aside className="border-line bg-paper flex w-64 shrink-0 flex-col border-r min-[1600px]:w-72">
+      <div className="border-line flex items-center gap-1.5 border-b p-2.5">
         <Link
           to="/create"
           className={`${buttonClass({ variant: 'outline' })} flex-1 py-2 text-center text-sm`}
@@ -25,10 +31,13 @@ export default function SessionSidebar({ activeId }: { activeId: string }) {
         </Link>
         <Button
           active={historyOpen}
-          className="px-3 py-2"
+          className="px-2.5 py-2"
           onClick={() => setHistoryOpen((open) => !open)}
         >
           历史
+        </Button>
+        <Button variant="icon" size="sm" title="收起对话，给画布留空间" onClick={onCollapse}>
+          <PanelIcon />
         </Button>
       </div>
 
@@ -64,6 +73,15 @@ function Conversation({ sessionId }: { sessionId: string }) {
         onSend={(text) => send.mutate(text)}
       />
     </>
+  )
+}
+
+function PanelIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <rect x="1.8" y="2.8" width="12.4" height="10.4" rx="2" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M6.2 3v10" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
   )
 }
 

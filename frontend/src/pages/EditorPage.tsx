@@ -22,11 +22,17 @@ const PANEL_EXIT_MS = 200
 
 export default function EditorPage() {
   const { sessionId = '' } = useParams()
+  const chatOpen = useEditorUi((state) => state.chatOpen)
+  const setChatOpen = useEditorUi((state) => state.setChatOpen)
 
   return (
     // 编辑器自成一屏：不让工具条或画布把外层 main 撑出滚动条，否则画布会被滚出视口
     <div className="flex h-full overflow-hidden">
-      <SessionSidebar activeId={sessionId} />
+      {chatOpen ? (
+        <SessionSidebar activeId={sessionId} onCollapse={() => setChatOpen(false)} />
+      ) : (
+        <ChatRail onExpand={() => setChatOpen(true)} />
+      )}
       {sessionId ? (
         <Workspace sessionId={sessionId} />
       ) : (
@@ -180,7 +186,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
           </div>
           {heldPanel && (
             <div
-              className={`shadow-panel w-72 shrink-0 max-[960px]:absolute max-[960px]:inset-y-0 max-[960px]:right-0 max-[960px]:z-20 ${
+              className={`shadow-panel w-64 shrink-0 max-[960px]:absolute max-[960px]:inset-y-0 max-[960px]:right-0 max-[960px]:z-20 min-[1600px]:w-72 ${
                 heldPanel.exiting ? 'animate-slide-out' : 'animate-slide-in'
               }`}
             >
@@ -197,6 +203,31 @@ function Workspace({ sessionId }: { sessionId: string }) {
         />
       </div>
     </>
+  )
+}
+
+/** 对话收起后留一条窄栏，小屏用户随时能把画布放大再点回来。 */
+function ChatRail({ onExpand }: { onExpand: () => void }) {
+  return (
+    <aside className="border-line bg-paper flex w-10 shrink-0 flex-col items-center border-r py-2.5">
+      <button
+        type="button"
+        onClick={onExpand}
+        title="展开对话"
+        aria-label="展开对话"
+        className="text-muted hover:bg-soft hover:text-ink rounded-chip grid size-8 place-items-center transition-colors"
+      >
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
+          <path
+            d="M6 4.5 9.5 8 6 11.5"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+    </aside>
   )
 }
 

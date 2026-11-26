@@ -48,14 +48,14 @@ export default function EditorToolbar({
   }
 
   return (
-    <header className="border-line bg-paper flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5 min-[1440px]:h-14 min-[1440px]:flex-nowrap min-[1440px]:py-0">
+    <header className="border-line bg-paper flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5 min-[1360px]:h-14 min-[1360px]:flex-nowrap min-[1360px]:py-0">
       <TitleField value={session.title} onCommit={onRename} />
 
       <span className="text-faint hidden shrink-0 text-xs tabular-nums min-[1500px]:block">
         {session.document.width} × {session.document.height}
       </span>
 
-      <div className="scrollbar-none order-last flex w-full min-w-0 items-center gap-0.5 overflow-x-auto min-[1440px]:order-none min-[1440px]:w-auto min-[1440px]:flex-1">
+      <div className="scrollbar-none order-last flex w-full min-w-0 items-center gap-0.5 overflow-x-auto min-[1360px]:order-none min-[1360px]:w-auto min-[1360px]:flex-1">
         {ui.selectMode ? (
           <>
             <Button
@@ -324,7 +324,7 @@ function TitleField({ value, onCommit }: { value: string; onCommit: (title: stri
         if (event.key === 'Escape') setDraft(null)
       }}
       aria-label="会话标题"
-      className="text-ink hover:bg-soft focus:bg-soft rounded-chip w-28 shrink-0 px-2 py-1 text-sm font-medium transition-colors duration-150 outline-none sm:w-40"
+      className="text-ink hover:bg-soft focus:bg-soft rounded-chip w-32 shrink-0 px-2 py-1 text-sm font-medium transition-colors duration-150 outline-none min-[1500px]:w-40"
     />
   )
 }

@@ -30,6 +30,7 @@ export type LayerPreview = {
 export type Panel = 'layers' | 'adjust' | 'background' | 'expand' | 'replace' | null
 
 type EditorUi = {
+  chatOpen: boolean
   selectedLayerId: string | null
   cropOpen: boolean
   cropRatio: CropRatio
@@ -42,6 +43,7 @@ type EditorUi = {
   splitIncludeText: boolean
   adjustPreview: Record<string, number> | null
   layerPreview: LayerPreview | null
+  setChatOpen: (chatOpen: boolean) => void
   selectLayer: (id: string | null) => void
   openCrop: (document: LayerDocument, ratio?: CropRatio) => void
   setCropRatio: (ratio: CropRatio, document: LayerDocument) => void
@@ -87,6 +89,7 @@ function fitCrop(document: LayerDocument, ratio: CropRatio): CropRect {
 const withoutReplace = (panel: Panel): Panel => (panel === 'replace' ? null : panel)
 
 export const useEditorUi = create<EditorUi>((set) => ({
+  chatOpen: true,
   selectedLayerId: null,
   cropOpen: false,
   cropRatio: 'free',
@@ -99,6 +102,8 @@ export const useEditorUi = create<EditorUi>((set) => ({
   splitIncludeText: false,
   adjustPreview: null,
   layerPreview: null,
+
+  setChatOpen: (chatOpen) => set({ chatOpen }),
 
   selectLayer: (selectedLayerId) =>
     set((state) => ({
