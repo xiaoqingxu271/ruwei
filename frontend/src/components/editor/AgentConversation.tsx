@@ -152,12 +152,12 @@ function StepCard({
         <span className="text-ink text-xs font-medium">
           {index}. {step.label}
           {step.needs_approval && current === 'waiting' && (
-            <span className="bg-brand-soft text-brand-strong ml-1.5 rounded-chip px-1 py-0.5 text-[12px]">
+            <span className="bg-brand-soft text-brand-strong ml-1.5 rounded-chip px-1 py-0.5 text-[13px]">
               需确认
             </span>
           )}
         </span>
-        <span className="text-faint shrink-0 text-[12px] tabular-nums">
+        <span className="text-faint shrink-0 text-[13px] tabular-nums">
           {running ? `${progress}%` : STEP_LABEL[current]}
         </span>
       </div>
@@ -165,11 +165,11 @@ function StepCard({
       {running && (
         <>
           <ProgressBar value={progress} className="mt-2 h-0.5 rounded-full" />
-          <p className="text-faint mt-1.5 text-[12px]">{stage}</p>
+          <p className="text-faint mt-1.5 text-[13px]">{stage}</p>
         </>
       )}
 
-      {error && <p className="text-danger mt-1.5 text-[12px] leading-relaxed">{error}</p>}
+      {error && <p className="text-danger mt-1.5 text-[13px] leading-relaxed">{error}</p>}
     </div>
   )
 }

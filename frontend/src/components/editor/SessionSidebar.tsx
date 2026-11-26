@@ -109,7 +109,7 @@ function SessionList({ activeId }: { activeId: string }) {
             }`}
           >
             <span className="block truncate text-xs font-medium">{session.title}</span>
-            <span className="text-faint block text-[12px] tabular-nums">
+            <span className="text-faint block text-[13px] tabular-nums">
               {formatDateTime(session.updated_at)}
             </span>
           </NavLink>

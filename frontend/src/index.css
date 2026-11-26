@@ -4,10 +4,10 @@
   --font-sans:
     system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
 
-  /* 工作台是长时间盯着的界面：在 1920 及以下的小屏上把最小字号抬到 12px，
-     正文 13/15px，避免原来 10–12px 在笔记本上发糊 */
-  --text-xs: 0.875rem;
-  --text-xs--line-height: 1.25rem;
+  /* 工作台是长时间盯着的界面：正文与辅助文字统一 15px，最小标签 13px，
+     避免原来 10–12px 在笔记本上发糊 */
+  --text-xs: 0.9375rem;
+  --text-xs--line-height: 1.375rem;
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.375rem;
 

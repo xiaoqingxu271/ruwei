@@ -395,7 +395,7 @@ function PackList({
                     >
                       <CheckIcon />
                     </span>
-                    <span className="bg-ink/70 absolute right-0 bottom-0 left-0 py-0.5 text-center text-[12px] text-white">
+                    <span className="bg-ink/70 absolute right-0 bottom-0 left-0 py-0.5 text-center text-[13px] text-white">
                       {KIND_LABELS[asset.kind]} · {ratioLabel(asset.width, asset.height)}
                     </span>
                   </div>

@@ -48,7 +48,7 @@ export function SelectionPreview() {
           <span key={pos} className={`bg-paper border-brand absolute size-2 rounded-full border-2 ${pos}`} />
         ))}
       </div>
-      <p className="bg-ink/90 absolute bottom-2.5 left-2.5 rounded-full px-2.5 py-1 text-[12px] text-white">
+      <p className="bg-ink/90 absolute bottom-2.5 left-2.5 rounded-full px-2.5 py-1 text-[13px] text-white">
         把背景换成米色亚麻
       </p>
     </div>
@@ -99,7 +99,7 @@ export function ExportsPreview() {
           >
             <span className="bg-ink/15 h-2/5 w-1/3 rounded-[3px]" />
           </div>
-          <span className="text-faint text-[12px]">{ratio.label}</span>
+          <span className="text-faint text-[13px]">{ratio.label}</span>
         </div>
       ))}
     </div>
