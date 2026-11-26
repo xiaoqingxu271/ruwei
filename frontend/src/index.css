@@ -237,7 +237,7 @@
 }
 
 @utility text-gradient {
-  background-image: linear-gradient(100deg, #eef2ff 8%, #9bb6ff 46%, #c7a6ff 82%);
+  background-image: linear-gradient(100deg, #cfe0ff 6%, #9bb6ff 44%, #c7a6ff 86%);
   background-clip: text;
   color: transparent;
 }
