@@ -7,23 +7,23 @@ export default function AssetCard({ asset, onSelect }: { asset: Asset; onSelect?
       type="button"
       onClick={onSelect}
       title="点击打开编辑"
-      className="border-line bg-paper hover:border-brand group overflow-hidden rounded-[18px] border text-left transition-colors"
+      className="border-line bg-canvas/60 hover:border-brand/60 group overflow-hidden rounded-[14px] border text-left transition-colors"
     >
-      <div className="bg-canvas relative aspect-square">
+      <div className="relative aspect-square">
         <img
           src={asset.url}
           alt=""
           loading="lazy"
-          className="size-full object-contain transition-transform group-hover:scale-[1.02]"
+          className="size-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
         />
         {asset.has_alpha && (
-          <span className="bg-ink/80 absolute top-2 left-2 rounded px-1.5 py-0.5 text-[13px] text-white">
+          <span className="text-ink absolute top-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[13px] backdrop-blur">
             透明底
           </span>
         )}
       </div>
 
-      <dl className="text-muted space-y-0.5 px-3 py-2.5 text-xs">
+      <dl className="text-muted space-y-0.5 px-3 py-2.5 text-[13px]">
         <div className="text-ink font-medium">
           {asset.width} × {asset.height}
         </div>

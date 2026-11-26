@@ -5,6 +5,7 @@ import type { Asset } from '@/api/assets'
 import ProgressBar from '@/components/ui/ProgressBar'
 import { useRun } from '@/hooks/useRun'
 import { useCreateSession } from '@/hooks/useSessions'
+import { shortTitle } from '@/lib/format'
 
 export default function CandidatesPage() {
   const { runId = '' } = useParams()
@@ -34,7 +35,7 @@ export default function CandidatesPage() {
       <Centered title="生成失败" hint={error ?? '未知原因'}>
         <Link
           to="/create"
-          className="bg-ink hover:bg-dark rounded-control mt-5 px-4 py-2 text-sm font-medium text-white"
+          className="bg-primary glow-primary mt-5 rounded-[11px] px-5 py-2.5 text-sm font-semibold text-white"
         >
           返回重试
         </Link>
@@ -47,11 +48,13 @@ export default function CandidatesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-10">
-      <header className="mb-6 flex items-end justify-between gap-4">
+    <div className="mx-auto max-w-[1240px] px-7 py-8 min-[1600px]:px-10 min-[1600px]:py-10">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-ink text-2xl font-semibold tracking-tight">选出一张</h1>
-          <p className="text-muted mt-1 text-sm">
+          <h1 className="text-ink text-[32px] leading-tight font-semibold tracking-tight min-[1600px]:text-[38px]">
+            选出一张
+          </h1>
+          <p className="text-muted mt-2 max-w-2xl text-sm">
             挑一张满意的进入编辑，其余候选图会留在会话图片墙随时切回。
           </p>
         </div>
@@ -59,23 +62,32 @@ export default function CandidatesPage() {
           type="button"
           disabled={!picked || createSession.isPending}
           onClick={adopt}
-          className="bg-ink hover:bg-dark rounded-control shrink-0 px-4 py-2 text-sm font-medium text-white transition-all duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
+          className="bg-primary glow-primary flex shrink-0 items-center gap-2 rounded-[11px] px-6 py-3 text-sm font-semibold text-white transition-all duration-150 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
         >
           {createSession.isPending ? '打开中…' : picked ? '进入编辑' : '先点选一张'}
+          <span aria-hidden>→</span>
         </button>
       </header>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {candidates.map((asset, index) => (
           <Candidate
             key={asset.id}
             asset={asset}
             index={index}
+            title={prompt ? shortTitle(prompt, 14) : '候选图'}
             selected={picked === asset.id}
             onSelect={() => setPicked(asset.id)}
           />
         ))}
       </div>
+
+      <footer className="text-faint mt-6 flex items-center justify-between gap-4 text-[13px]">
+        <Link to="/create" className="hover:text-ink flex items-center gap-2 transition-colors">
+          <span aria-hidden>▦</span> 回到创作页
+        </Link>
+        <span className="tabular-nums">{candidates.length} 张候选图</span>
+      </footer>
     </div>
   )
 }
@@ -83,11 +95,13 @@ export default function CandidatesPage() {
 function Candidate({
   asset,
   index,
+  title,
   selected,
   onSelect,
 }: {
   asset: Asset
   index: number
+  title: string
   selected: boolean
   onSelect: () => void
 }) {
@@ -96,10 +110,10 @@ function Candidate({
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`rounded-panel group relative block overflow-hidden border-2 bg-white transition-all duration-200 ${
+      className={`group relative block overflow-hidden rounded-[18px] border-2 bg-[#0b101d] text-left transition-all duration-200 ${
         selected
-          ? 'border-brand shadow-lift'
-          : 'border-line hover:border-brand hover:-translate-y-0.5 hover:shadow-lift'
+          ? 'border-brand shadow-[0_24px_60px_-24px_rgb(91_124_250/0.75)]'
+          : 'border-white/10 hover:-translate-y-0.5 hover:border-white/25'
       }`}
     >
       <img
@@ -108,14 +122,27 @@ function Candidate({
         loading="lazy"
         className="block max-h-[52vh] w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
       />
-      <span className="text-muted bg-paper/90 absolute top-2 left-2 rounded-full px-2 py-0.5 text-xs font-medium backdrop-blur">
+
+      <span
+        className={`absolute top-3 left-3 grid size-8 place-items-center rounded-[9px] text-[13px] font-semibold tabular-nums backdrop-blur ${
+          selected ? 'bg-brand text-white' : 'bg-black/55 text-white/85'
+        }`}
+      >
         {index + 1}
       </span>
+
       {selected && (
-        <span className="bg-brand absolute top-2 right-2 rounded-full px-2 py-0.5 text-xs font-medium text-white">
-          已选
+        <span className="bg-primary absolute top-3 right-3 flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium text-white">
+          ✓ 已选
         </span>
       )}
+
+      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/45 to-transparent px-4 pt-10 pb-3.5">
+        <span className="text-ink block truncate text-[17px] font-semibold">{title}</span>
+        <span className="text-muted mt-0.5 flex items-center gap-1 text-[13px] tabular-nums">
+          {asset.width} × {asset.height} · {asset.image_format} ›
+        </span>
+      </span>
     </button>
   )
 }

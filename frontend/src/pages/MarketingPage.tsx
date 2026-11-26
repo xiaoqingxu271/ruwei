@@ -32,9 +32,9 @@ function Picker() {
   const open = (id: string) => navigate(`/marketing/${id}`)
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-10">
+    <div className="mx-auto max-w-[1240px] px-7 py-8 min-[1600px]:px-10 min-[1600px]:py-10">
       <PageTitle />
-      <h2 className="text-muted mb-3 text-sm font-medium">选择会话</h2>
+      <h2 className="text-ink mb-3 text-lg font-semibold">选择会话</h2>
       {isPending ? (
         <p className="text-faint text-sm">加载中…</p>
       ) : groups.length === 0 ? (
@@ -125,27 +125,27 @@ function Workspace({ sessionId }: { sessionId: string }) {
     })
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-10">
+    <div className="mx-auto max-w-[1240px] px-7 py-8 min-[1600px]:px-10 min-[1600px]:py-10">
       <PageTitle
         action={
           <Link
             to={`/editor/${sessionId}`}
-            className="border-line text-muted hover:bg-soft hover:text-ink shrink-0 rounded-control border px-3 py-1.5 text-xs font-medium"
+            className="border-line text-muted hover:border-line-strong hover:text-ink flex shrink-0 items-center gap-2 rounded-[11px] border px-4 py-2 text-[13px] font-medium transition-colors"
           >
-            回编辑器
+            ← 回编辑器
           </Link>
         }
       />
 
-      <section className="border-line bg-paper mb-8 flex items-center gap-4 rounded-[18px] border p-4">
-        <div className="bg-canvas border-line size-20 shrink-0 overflow-hidden rounded-[12px] border">
+      <section className="glass mb-7 flex flex-wrap items-center gap-4 rounded-[18px] p-4">
+        <div className="bg-canvas size-[68px] shrink-0 overflow-hidden rounded-[12px]">
           {current && <img src={current.url} alt="" className="size-full object-contain" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-ink truncate text-sm font-medium" title={session.title}>
-            {shortTitle(session.title, 28)}
+          <p className="text-ink truncate text-[15px] font-semibold" title={session.title}>
+            {shortTitle(session.title, 32)}
           </p>
-          <p className="text-faint mt-1 text-xs tabular-nums">
+          <p className="text-faint mt-1 text-[13px] tabular-nums">
             画布 {session.document.width} × {session.document.height}
           </p>
         </div>
@@ -162,12 +162,13 @@ function Workspace({ sessionId }: { sessionId: string }) {
           onChange={(event) => setCopy(event.target.value)}
           disabled={tools.busy}
           placeholder="可选：海报文案或补充要求，例如「新品首发 限时 8 折」"
-          className="border-line text-ink placeholder:text-faint rounded-control mb-3 w-full border px-3 py-2 text-sm outline-none"
+          className="border-line text-ink placeholder:text-faint focus:border-brand/60 mb-4 w-full rounded-[11px] border bg-white/[0.03] px-4 py-2.5 text-sm outline-none transition-colors"
         />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           {MARKETING_KINDS.map((item) => (
             <KindCard
               key={item.id}
+              kind={item.id}
               label={item.label}
               hint={item.hint}
               disabled={tools.busy}
@@ -193,7 +194,7 @@ function Workspace({ sessionId }: { sessionId: string }) {
             type="button"
             disabled={tools.busy}
             onClick={() => tools.invoke('prepare_delivery_sizes')}
-            className="bg-ink hover:bg-dark rounded-control px-3.5 py-2 text-xs font-medium text-white disabled:opacity-40"
+            className="bg-primary glow-primary rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40"
           >
             {deliveryRunning() ? '生成中…' : '生成 1:1 / 4:5 / 9:16'}
           </button>
@@ -203,17 +204,17 @@ function Workspace({ sessionId }: { sessionId: string }) {
               type="button"
               disabled={tools.busy}
               onClick={() => tools.invoke('prepare_delivery_sizes', { ratios: [ratio.value] })}
-              className="border-line text-muted hover:text-ink rounded-control border px-3 py-2 text-xs disabled:opacity-40"
+              className="border-line text-muted hover:border-line-strong hover:text-ink rounded-[11px] border px-4 py-2.5 text-[13px] transition-colors disabled:opacity-40"
             >
-              {ratio.label}
-              <span className="text-faint ml-1">
+              <span className="text-ink font-medium">{ratio.label}</span>
+              <span className="text-faint ml-2">
                 {deliveryRunning(ratio.value) ? '生成中…' : ratio.size}
               </span>
             </button>
           ))}
         </div>
         {tools.busy && (
-          <div className="mt-2">
+          <div className="mt-2.5">
             <p className="text-muted text-xs">
               {tools.pendingStage || '处理中'}
               {tools.pending ? ` · ${tools.pendingProgress}%` : ''}
@@ -246,23 +247,25 @@ function Workspace({ sessionId }: { sessionId: string }) {
 
 function PageTitle({ action }: { action?: ReactNode }) {
   return (
-    <header className="mb-8">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-ink text-2xl font-semibold tracking-tight">导出物料</h1>
-        {action}
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div>
+        <h1 className="text-ink text-[32px] leading-tight font-semibold tracking-tight min-[1600px]:text-[38px]">
+          导出物料
+        </h1>
+        <p className="text-muted mt-2 max-w-xl text-sm">
+          从当前会话出四类营销图和投放尺寸，再打包下载。
+        </p>
       </div>
-      <p className="text-muted mt-1 max-w-xl text-sm">
-        从当前会话出四类营销图和投放尺寸，再打包下载。
-      </p>
+      {action}
     </header>
   )
 }
 
 function SectionHead({ title, hint }: { title: string; hint: string }) {
   return (
-    <div className="mb-3">
-      <h2 className="text-ink text-sm font-medium">{title}</h2>
-      <p className="text-faint mt-0.5 text-xs">{hint}</p>
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h2 className="text-ink text-lg font-semibold">{title}</h2>
+      <p className="text-faint text-[13px]">{hint}</p>
     </div>
   )
 }
@@ -275,7 +278,7 @@ function SessionSwitch({ currentId }: { currentId: string }) {
     <select
       value={currentId}
       onChange={(event) => navigate(`/marketing/${event.target.value}`)}
-      className="border-line text-ink max-w-44 shrink-0 truncate rounded-control border bg-transparent px-2 py-1.5 text-xs"
+      className="border-line text-ink max-w-44 shrink-0 truncate rounded-[10px] border bg-[#0b101d] px-3 py-2 text-[13px]"
       aria-label="切换会话"
     >
       {sessions.map((item) => (
@@ -287,13 +290,22 @@ function SessionSwitch({ currentId }: { currentId: string }) {
   )
 }
 
+const KIND_ICONS: Record<string, string> = {
+  product: 'M4 5.5h16v13H4v-13ZM4 14l4.4-4a2 2 0 0 1 2.7 0L20 16.4M15.5 8.5h.01',
+  scene: 'M3.5 19.5 9 11l4 5.5 2.5-3 5 6M16.5 7.5h.01',
+  model: 'M12 4.5a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2ZM5.5 20c.8-3.8 3.4-5.8 6.5-5.8s5.7 2 6.5 5.8',
+  poster: 'M5 4h14v16H5V4ZM8.5 9h7M8.5 12.5h7M8.5 16h4',
+}
+
 function KindCard({
+  kind,
   label,
   hint,
   disabled,
   running,
   onGenerate,
 }: {
+  kind: string
   label: string
   hint: string
   disabled: boolean
@@ -301,17 +313,34 @@ function KindCard({
   onGenerate: () => void
 }) {
   return (
-    <div className="border-line bg-paper flex flex-col rounded-[16px] border p-4">
-      <p className="text-ink text-sm font-medium">{label}</p>
-      <p className="text-faint mt-1 min-h-8 flex-1 text-xs leading-relaxed">{hint}</p>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onGenerate}
-        className="border-line text-ink hover:bg-soft rounded-control mt-3 px-3 py-1.5 text-xs font-medium disabled:opacity-40"
-      >
-        {running ? '生成中…' : '生成'}
-      </button>
+    <div className="glass flex flex-col overflow-hidden rounded-[16px]">
+      <div className="relative h-[104px] overflow-hidden bg-[radial-gradient(90%_100%_at_20%_0%,rgb(91_124_250/0.3),transparent_65%),radial-gradient(70%_80%_at_90%_100%,rgb(168_85_247/0.22),transparent_70%)]">
+        <span className="absolute inset-0 grid place-items-center">
+          <svg viewBox="0 0 24 24" fill="none" className="size-9 text-white/35" aria-hidden>
+            <path
+              d={KIND_ICONS[kind] ?? KIND_ICONS.product}
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-ink text-[15px] font-semibold">{label}</p>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onGenerate}
+            className="border-line text-ink hover:border-brand/60 hover:text-brand-strong rounded-[8px] border px-3 py-1 text-[13px] font-medium transition-colors disabled:opacity-40"
+          >
+            {running ? '生成中…' : '生成'}
+          </button>
+        </div>
+        <p className="text-faint mt-1.5 flex-1 text-[13px] leading-relaxed">{hint}</p>
+      </div>
     </div>
   )
 }
@@ -341,7 +370,7 @@ function PackList({
 
   return (
     <section>
-      <div className="mb-3 flex items-start justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <SectionHead title="打包下载" hint="勾选要进 ZIP 的图片，包内含 manifest.json。" />
         <div className="flex shrink-0 items-center gap-2">
           {items.length > 0 && (
@@ -349,7 +378,7 @@ function PackList({
               type="button"
               disabled={disabled}
               onClick={onToggleAll}
-              className="border-line text-muted hover:text-ink rounded-control border px-3 py-2 text-xs font-medium disabled:opacity-40"
+              className="border-line text-muted hover:border-line-strong hover:text-ink rounded-[10px] border px-3.5 py-2 text-[13px] font-medium transition-colors disabled:opacity-40"
             >
               {allSelected ? '取消全选' : '全选'}
             </button>
@@ -358,7 +387,7 @@ function PackList({
             type="button"
             disabled={disabled || selected.length === 0}
             onClick={onDownload}
-            className="bg-ink hover:bg-dark rounded-control px-3.5 py-2 text-xs font-medium text-white disabled:opacity-40"
+            className="bg-primary glow-primary rounded-[10px] px-4 py-2 text-[13px] font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40"
           >
             {packing ? '处理中…' : `打包 ${selected.length} 张`}
           </button>
@@ -368,7 +397,7 @@ function PackList({
       {items.length === 0 ? (
         <p className="text-faint text-sm">还没有素材。</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 min-[1500px]:grid-cols-5">
           {items.map((asset) => {
             const active = selected.includes(asset.id)
             return (
@@ -377,30 +406,30 @@ function PackList({
                   type="button"
                   onClick={() => onToggle(asset.id)}
                   aria-pressed={active}
-                  className={`w-full overflow-hidden rounded-[16px] border-2 text-left transition-colors ${
+                  className={`w-full overflow-hidden rounded-[14px] border-2 text-left transition-colors ${
                     active
-                      ? 'border-brand bg-brand-soft shadow-control'
-                      : 'border-line bg-paper hover:border-brand'
+                      ? 'border-brand bg-brand-soft'
+                      : 'border-line bg-white/[0.02] hover:border-line-strong'
                   }`}
                 >
-                  <div className="bg-canvas relative aspect-square">
+                  <div className="bg-canvas/60 relative aspect-square">
                     <img src={asset.url} alt="" className="size-full object-contain" />
                     <span
                       className={`absolute top-2 left-2 grid size-6 place-items-center rounded-full border-2 ${
                         active
                           ? 'border-brand bg-brand text-white'
-                          : 'border-white/90 bg-ink/35 text-white/0'
+                          : 'border-white/70 bg-black/35 text-transparent'
                       }`}
                       aria-hidden
                     >
                       <CheckIcon />
                     </span>
-                    <span className="bg-ink/70 absolute right-0 bottom-0 left-0 py-0.5 text-center text-[13px] text-white">
+                    <span className="absolute right-0 bottom-0 left-0 bg-black/65 py-1 text-center text-[13px] text-white/90 backdrop-blur-sm">
                       {KIND_LABELS[asset.kind]} · {ratioLabel(asset.width, asset.height)}
                     </span>
                   </div>
                   <p
-                    className={`px-2.5 py-2 text-xs tabular-nums ${
+                    className={`px-2.5 py-2 text-[13px] tabular-nums ${
                       active ? 'text-brand-strong' : 'text-muted'
                     }`}
                   >
@@ -411,6 +440,21 @@ function PackList({
               </li>
             )
           })}
+
+          <li className="glass flex flex-col justify-center gap-2 rounded-[14px] p-4">
+            <span className="text-brand-strong grid size-10 place-items-center rounded-[10px] bg-brand-soft">
+              <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
+                <path
+                  d="M6 3h8l4 4v14H6V3ZM14 3v4h4"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+            <p className="text-ink text-[13px] font-medium">物料包.zip</p>
+            <p className="text-faint text-[13px]">{selected.length} 个文件 · manifest.json</p>
+          </li>
         </ul>
       )}
     </section>

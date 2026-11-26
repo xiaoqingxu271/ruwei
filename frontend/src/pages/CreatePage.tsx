@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import AssetLibrary from '@/components/AssetLibrary'
 import GenerateForm from '@/components/GenerateForm'
 import ImageDropzone from '@/components/ImageDropzone'
+import PageHeader from '@/components/ui/PageHeader'
 import { errorMessage } from '@/hooks/useAuth'
 import { useAssetLibrary, useUploadAsset } from '@/hooks/useAssets'
 import { useGenerate } from '@/hooks/useRun'
@@ -23,8 +24,8 @@ export default function CreatePage() {
     )
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-10">
-      <h1 className="text-ink mb-6 text-2xl font-semibold tracking-tight">创作</h1>
+    <div className="mx-auto max-w-[1240px] px-7 py-8 min-[1600px]:px-10 min-[1600px]:py-10">
+      <PageHeader title="创作" subtitle="用文字创造精彩的视觉内容" />
 
       <GenerateForm
         defaultPrompt={readPromptDraft()}
@@ -42,8 +43,8 @@ export default function CreatePage() {
         <p className="text-danger mt-2 text-sm">{errorMessage(generate.error)}</p>
       )}
 
-      <section className="mt-10">
-        <h2 className="text-muted mb-3 text-sm font-medium">上传已有图片</h2>
+      <section className="mt-9">
+        <SectionHead title="上传已有图片" hint="支持多种格式，快速生成高质量图片" />
         <ImageDropzone
           onFile={(file) => upload.mutate(file, { onSuccess: (asset) => openEditor(asset.id) })}
           disabled={upload.isPending || createSession.isPending}
@@ -53,8 +54,8 @@ export default function CreatePage() {
         )}
       </section>
 
-      <section className="mt-10">
-        <h2 className="text-muted mb-3 text-sm font-medium">历史素材</h2>
+      <section className="mt-9">
+        <SectionHead title="历史素材" hint="查看和管理你的创作历史" />
 
         {isPending ? (
           <p className="text-faint text-sm">加载中…</p>
@@ -68,6 +69,23 @@ export default function CreatePage() {
           />
         )}
       </section>
+
+      <div className="glass mt-10 flex flex-wrap items-center justify-between gap-4 rounded-[18px] px-7 py-6">
+        <p className="text-gradient text-[22px] leading-snug font-semibold italic">
+          <span className="block">每一个想法，</span>
+          <span className="block">都值得被看见。</span>
+        </p>
+        <p className="text-faint text-sm">Pro 创作 · 让想象力更自由 ✦</p>
+      </div>
+    </div>
+  )
+}
+
+function SectionHead({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h2 className="text-ink text-lg font-semibold">{title}</h2>
+      <p className="text-faint text-[13px]">{hint}</p>
     </div>
   )
 }

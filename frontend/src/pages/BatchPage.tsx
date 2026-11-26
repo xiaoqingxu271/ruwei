@@ -4,13 +4,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Asset } from '@/api/assets'
 import { isTerminal } from '@/api/runs'
 import ImageDropzone from '@/components/ImageDropzone'
-import ProgressBar from '@/components/ui/ProgressBar'
 import { useCreateBatch, useBatch, useBatches, useExportBatch } from '@/hooks/useBatch'
 import { errorMessage } from '@/hooks/useAuth'
 import { useAssetLibrary, useUploadAsset } from '@/hooks/useAssets'
 import { formatDateTime } from '@/lib/format'
 import {
-  BATCH_STEPS,
   EMPTY_DRAFT,
   EXPAND_RATIOS,
   type BatchDraft,
@@ -21,6 +19,13 @@ import {
 import { toast } from '@/stores/toasts'
 
 const MAX_IMAGES = 20
+
+const BG_PRESETS = [
+  { label: '浅木桌面', prompt: '浅木色桌面，晨光从左侧照入' },
+  { label: '纯白影棚', prompt: '纯白影棚背景，柔和顶光' },
+  { label: '暖调客厅', prompt: '暖色调客厅，午后阳光，浅景深' },
+  { label: '海边石滩', prompt: '海边石滩，自然光，远处海面虚化' },
+]
 
 export default function BatchPage() {
   const { runId = '' } = useParams()
@@ -57,98 +62,169 @@ function Compose() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-10">
-      <h1 className="text-ink text-2xl font-semibold tracking-tight">批量</h1>
-      <p className="text-muted mt-1 mb-8 text-sm">
-        对多张图走同一套像素处理：去背景、换背景、调色、超分、扩图、投放尺寸。
-      </p>
+    <div className="mx-auto max-w-[1400px] px-7 py-8 min-[1600px]:px-10 min-[1600px]:py-10">
+      <header className="mb-7">
+        <h1 className="text-ink flex items-center gap-3 text-[32px] leading-tight font-semibold tracking-tight min-[1600px]:text-[38px]">
+          批量
+          <span className="text-brand-strong text-[15px] font-medium">高效处理，释放创造力 ✦</span>
+        </h1>
+        <p className="text-muted mt-2 max-w-2xl text-sm">
+          对多张图走同一套像素处理：去背景、换背景、调色、超分、扩图、投放尺寸。
+        </p>
+      </header>
 
-      <section className="mb-8">
-        <h2 className="text-ink mb-3 text-sm font-medium">选择图片</h2>
-        <ImageDropzone
-          multiple
-          disabled={upload.isPending || assets.length >= MAX_IMAGES}
-          hint={`JPG / PNG / WebP，最多 ${MAX_IMAGES} 张`}
-          onFile={(file) => upload.mutate(file, { onSuccess: add })}
-        />
-        {assets.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {assets.map((asset) => (
-              <li key={asset.id} className="relative">
-                <img
-                  src={asset.url}
-                  alt=""
-                  className="border-line size-16 rounded-[10px] border object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={() => setAssets((current) => current.filter((item) => item.id !== asset.id))}
-                  className="bg-ink/70 absolute -top-1 -right-1 grid size-5 place-items-center rounded-full text-[13px] text-white"
-                  aria-label="移除"
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {groups.length > 0 && (
-          <div className="mt-4">
-            <p className="text-faint mb-2 text-xs">从历史素材添加</p>
-            <ul className="flex flex-wrap gap-2">
-              {groups.flatMap((group) => group.assets).slice(0, 12).map((asset) => (
-                <li key={asset.id}>
-                  <button type="button" onClick={() => add(asset)} className="block">
-                    <img
-                      src={asset.url}
-                      alt=""
-                      className="border-line size-14 rounded-[10px] border object-cover hover:border-brand"
-                    />
+      <div className="grid items-start gap-6 min-[1280px]:grid-cols-[360px_minmax(0,1fr)]">
+        <section className="glass rounded-[18px] p-4">
+          <SectionTitle index="1" title="选择图片" />
+
+          <ImageDropzone
+            multiple
+            compact
+            disabled={upload.isPending || assets.length >= MAX_IMAGES}
+            hint={`JPG / PNG / WebP，最多 ${MAX_IMAGES} 张`}
+            onFile={(file) => upload.mutate(file, { onSuccess: add })}
+          />
+
+          {assets.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {assets.map((asset) => (
+                <li key={asset.id} className="relative">
+                  <img
+                    src={asset.url}
+                    alt=""
+                    className="border-line size-[74px] rounded-[10px] border object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAssets((current) => current.filter((item) => item.id !== asset.id))}
+                    className="text-ink absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-black/75 text-[13px] backdrop-blur"
+                    aria-label="移除"
+                  >
+                    ×
                   </button>
                 </li>
               ))}
             </ul>
-          </div>
-        )}
-      </section>
+          )}
 
-      <Pipeline draft={draft} onChange={setDraft} />
+          {groups.length > 0 && (
+            <div className="mt-4">
+              <p className="text-faint mb-2 text-[13px]">从历史素材添加</p>
+              <ul className="flex flex-wrap gap-2">
+                {groups.flatMap((group) => group.assets).slice(0, 12).map((asset) => (
+                  <li key={asset.id}>
+                    <button type="button" onClick={() => add(asset)} className="block">
+                      <img
+                        src={asset.url}
+                        alt=""
+                        className="border-line hover:border-brand/60 size-[52px] rounded-[9px] border object-cover transition-colors"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-      <div className="mt-8 flex items-center gap-3">
-        <button
-          type="button"
-          disabled={Boolean(blocked) || create.isPending}
-          onClick={start}
-          className="bg-ink hover:bg-dark rounded-control px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-        >
-          {create.isPending ? '提交中…' : '开始处理'}
-        </button>
-        {blocked && <p className="text-faint text-xs">{blocked}</p>}
-        {create.isError && <p className="text-danger text-xs">{errorMessage(create.error)}</p>}
-      </div>
-
-      {history.length > 0 && (
-        <section className="mt-12">
-          <h2 className="text-ink mb-3 text-sm font-medium">最近任务</h2>
-          <ul className="space-y-2">
-            {history.map((item) => (
-              <li key={item.run.id}>
-                <Link
-                  to={`/batch/${item.run.id}`}
-                  className="border-line bg-paper hover:border-brand flex items-center justify-between rounded-[14px] border px-4 py-3"
-                >
-                  <span className="text-ink text-sm">
-                    {item.items.length} 张 · {item.run.stage || item.run.status}
-                  </span>
-                  <span className="text-faint text-xs tabular-nums">
-                    {formatDateTime(item.created_at)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {blocked && <p className="text-faint mt-3 text-[13px]">{blocked}</p>}
+          {create.isError && (
+            <p className="text-danger mt-3 text-[13px]">{errorMessage(create.error)}</p>
+          )}
         </section>
-      )}
+
+        <section className="min-w-0">
+          <SectionTitle index="2" title="处理步骤" />
+
+          <Pipeline draft={draft} onChange={setDraft} firstAsset={assets[0]} />
+
+          <div className="glass mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] px-4 py-3">
+            <div className="flex items-center gap-3">
+              <span className="text-muted text-[13px]">导出格式</span>
+              {(['png', 'jpg'] as const).map((fmt) => (
+                <FormatChip
+                  key={fmt}
+                  active={draft.formats.includes(fmt)}
+                  label={fmt.toUpperCase()}
+                  onClick={() => {
+                    const formats = draft.formats.includes(fmt)
+                      ? draft.formats.filter((item) => item !== fmt)
+                      : [...draft.formats, fmt]
+                    setDraft({ ...draft, formats })
+                  }}
+                />
+              ))}
+            </div>
+            <p className="text-faint text-[13px]">
+              {draft.formats.length === 1
+                ? `${draft.formats[0].toUpperCase()} ${
+                    draft.formats[0] === 'png' ? '无损画质，适合后续编辑' : '体积更小，适合直接投放'
+                  }`
+                : '同时输出两种格式'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={Boolean(blocked) || create.isPending}
+            onClick={start}
+            className="bg-primary glow-primary mt-4 flex w-full items-center justify-center gap-2 rounded-[12px] py-3.5 text-[15px] font-semibold text-white transition-all duration-150 hover:brightness-110 active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
+          >
+            {create.isPending ? '提交中…' : '开始处理'}
+            <span aria-hidden>→</span>
+          </button>
+
+          {history.length > 0 && (
+            <div className="mt-8">
+              <SectionTitle index="3" title="最近任务" />
+              <ul className="space-y-2.5">
+                {history.map((item) => (
+                  <li key={item.run.id}>
+                    <Link
+                      to={`/batch/${item.run.id}`}
+                      className="glass hover:border-line-strong flex items-center gap-4 rounded-[14px] px-4 py-3 transition-colors"
+                    >
+                      <span className="text-brand-strong bg-brand-soft grid size-10 shrink-0 place-items-center rounded-[10px]">
+                        <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
+                          <path
+                            d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-ink text-[15px] font-medium">
+                          {item.items.length} 张图片
+                          <span className="text-success ml-2 text-[13px]">
+                            {item.run.stage || item.run.status}
+                          </span>
+                        </p>
+                        <p className="text-faint mt-0.5 text-[13px] tabular-nums">
+                          {formatDateTime(item.created_at)}
+                        </p>
+                      </div>
+                      <div className="hidden gap-1.5 sm:flex">
+                        {item.items.slice(0, 5).map((entry) => (
+                          <img
+                            key={entry.source.id}
+                            src={entry.source.url}
+                            alt=""
+                            className="border-line size-11 rounded-[7px] border object-cover"
+                          />
+                        ))}
+                      </div>
+                      <span className="text-faint" aria-hidden>
+                        ›
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   )
 }
@@ -158,6 +234,9 @@ function Watch({ runId }: { runId: string }) {
   const pack = useExportBatch(runId)
   const done = live.status && isTerminal(live.status)
   const succeeded = data?.items.filter((item) => item.status === 'succeeded').length ?? 0
+  const failed = data?.items.filter((item) => item.status === 'failed').length ?? 0
+  const running = data?.items.filter((item) => item.status === 'running').length ?? 0
+  const waiting = Math.max(0, (data?.items.length ?? 0) - succeeded - failed - running)
 
   const download = () =>
     pack.mutate(undefined, {
@@ -183,72 +262,152 @@ function Watch({ runId }: { runId: string }) {
     )
   }
 
+  const percent = done ? 100 : live.progress
+
   return (
-    <div className="mx-auto max-w-5xl px-8 py-10">
-      <div className="mb-8 flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-ink text-2xl font-semibold tracking-tight">批量进度</h1>
-          <p className="text-muted mt-1 text-sm">
-            {live.stage || '处理中'}
-            {done ? '' : ` · ${live.progress}%`}
+    <div className="mx-auto max-w-[1240px] px-7 py-8 min-[1600px]:px-10 min-[1600px]:py-10">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-ink text-[32px] leading-tight font-semibold tracking-tight min-[1600px]:text-[38px]">
+            批量进度
+          </h1>
+          <p className="text-muted mt-2 text-sm">
+            {done ? (failed ? `已完成，${failed} 张失败` : '全部完成') : live.stage || '处理中'}
+            <span className="text-brand-strong ml-2 tabular-nums">{percent}%</span>
           </p>
-          {!done && (
-            <ProgressBar value={live.progress} className="mt-2 h-0.5 w-64 rounded-full" />
-          )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             to="/batch"
-            className="border-line text-muted hover:text-ink rounded-control border px-3 py-1.5 text-xs font-medium"
+            className="border-line text-muted hover:border-line-strong hover:text-ink flex items-center gap-2 rounded-[11px] border px-4 py-2.5 text-[13px] font-medium transition-colors"
           >
-            新任务
+            ＋ 新任务
           </Link>
           <button
             type="button"
             disabled={!done || succeeded === 0 || pack.isPending}
             onClick={download}
-            className="bg-ink hover:bg-dark rounded-control px-3.5 py-2 text-xs font-medium text-white disabled:opacity-40"
+            className="bg-primary glow-primary flex items-center gap-2 rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-white transition-all hover:brightness-110 disabled:opacity-40"
           >
-            {pack.isPending ? '打包中…' : '打包下载'}
+            ↓ {pack.isPending ? '打包中…' : '打包下载'}
           </button>
         </div>
+      </header>
+
+      <div className="mb-5 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+        <div
+          className="bg-primary h-full rounded-full transition-[width] duration-500"
+          style={{ width: `${Math.max(percent, 2)}%` }}
+        />
+      </div>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat icon="▤" label="总任务" value={data?.items.length ?? 0} tone="text-brand-strong" />
+        <Stat icon="◌" label="处理中" value={running} tone="text-brand-strong" />
+        <Stat icon="✓" label="已完成" value={succeeded} tone="text-success" />
+        <Stat icon="◔" label="等待中" value={waiting} tone="text-muted" />
       </div>
 
       {live.error && <p className="text-danger mb-3 text-sm">{live.error}</p>}
       {pack.isError && <p className="text-danger mb-3 text-sm">{errorMessage(pack.error)}</p>}
 
-      <ul className="space-y-3">
-        {(data?.items ?? []).map((item) => (
-          <li
-            key={item.source.id}
-            className="border-line bg-paper flex items-center gap-4 rounded-[16px] border p-3"
-          >
-            <img
-              src={item.source.url}
-              alt=""
-              className="bg-canvas size-16 shrink-0 rounded-[10px] object-contain"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-ink text-sm">{statusLabel(item.status)}</p>
-              {item.error && <p className="text-danger mt-0.5 text-xs">{item.error}</p>}
-              <p className="text-faint mt-0.5 text-xs tabular-nums">
-                {item.source.width} × {item.source.height}
-                {item.outputs.length ? ` → ${item.outputs.length} 张结果` : ''}
-              </p>
-            </div>
-            <div className="flex gap-1.5">
-              {item.outputs.slice(0, 4).map((output) => (
-                <img
-                  key={output.id}
-                  src={output.url}
-                  alt=""
-                  className="border-line size-12 rounded-[8px] border object-cover"
-                />
-              ))}
-            </div>
-          </li>
-        ))}
+      <ul className="space-y-2.5">
+        {(data?.items ?? []).map((item, index) => {
+          const itemPercent =
+            item.status === 'succeeded' ? 100 : item.status === 'running' ? percent : 0
+          return (
+            <li
+              key={item.source.id}
+              className="glass flex flex-wrap items-center gap-4 rounded-[16px] px-4 py-3.5"
+            >
+              <img
+                src={item.source.url}
+                alt=""
+                className="bg-canvas size-[64px] shrink-0 rounded-[10px] object-cover"
+              />
+              <div className="min-w-[180px] flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-ink text-[15px] font-semibold">
+                    任务 {String(index + 1).padStart(2, '0')}
+                  </p>
+                  <StatusBadge status={item.status} />
+                </div>
+                <p className="text-faint mt-1 text-[13px] tabular-nums">
+                  {item.source.width} × {item.source.height}
+                  {item.outputs.length ? ` → ${item.outputs.length} 张结果` : ''}
+                </p>
+                {item.error && <p className="text-danger mt-0.5 text-[13px]">{item.error}</p>}
+                {!isTerminal(item.status === 'pending' ? 'queued' : item.status) && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="h-1 max-w-[280px] flex-1 overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="bg-primary h-full rounded-full"
+                        style={{ width: `${Math.max(itemPercent, 3)}%` }}
+                      />
+                    </div>
+                    <span className="text-faint text-xs tabular-nums">{itemPercent}%</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {item.outputs.slice(0, 4).map((output) => (
+                  <img
+                    key={output.id}
+                    src={output.url}
+                    alt=""
+                    className="border-line size-14 rounded-[8px] border object-cover"
+                  />
+                ))}
+              </div>
+
+              <span className="text-faint hidden text-[13px] tabular-nums sm:block">
+                {formatDateTime(item.source.created_at)}
+              </span>
+            </li>
+          )
+        })}
       </ul>
+    </div>
+  )
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, { label: string; className: string }> = {
+    succeeded: { label: '已完成', className: 'text-success' },
+    failed: { label: '失败', className: 'text-danger' },
+    running: { label: '处理中', className: 'text-brand-strong' },
+    queued: { label: '等待中', className: 'text-muted' },
+  }
+  const state = map[status] ?? { label: '等待中', className: 'text-muted' }
+  return (
+    <span className={`flex items-center gap-1 text-[13px] ${state.className}`}>
+      <span aria-hidden>{status === 'succeeded' ? '✓' : status === 'running' ? '◌' : '○'}</span>
+      {state.label}
+    </span>
+  )
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: string
+  label: string
+  value: number
+  tone: string
+}) {
+  return (
+    <div className="glass flex items-center gap-3 rounded-[14px] px-4 py-3">
+      <span className={`text-lg ${tone}`} aria-hidden>
+        {icon}
+      </span>
+      <div>
+        <p className="text-faint text-[13px]">{label}</p>
+        <p className={`text-xl font-semibold tabular-nums ${tone}`}>{value}</p>
+      </div>
     </div>
   )
 }
@@ -256,22 +415,17 @@ function Watch({ runId }: { runId: string }) {
 function Pipeline({
   draft,
   onChange,
+  firstAsset,
 }: {
   draft: BatchDraft
   onChange: (draft: BatchDraft) => void
+  firstAsset?: Asset
 }) {
   const toggle = (id: BatchTool) => {
     const selected = draft.selected.includes(id)
       ? draft.selected.filter((item) => item !== id)
       : [...draft.selected, id]
     onChange({ ...draft, selected })
-  }
-
-  const toggleFormat = (fmt: 'png' | 'jpg') => {
-    const formats = draft.formats.includes(fmt)
-      ? draft.formats.filter((item) => item !== fmt)
-      : [...draft.formats, fmt]
-    onChange({ ...draft, formats })
   }
 
   const toggleDelivery = (ratio: '1:1' | '4:5' | '9:16') => {
@@ -281,124 +435,206 @@ function Pipeline({
     onChange({ ...draft, delivery })
   }
 
-  return (
-    <section>
-      <h2 className="text-ink mb-3 text-sm font-medium">处理步骤</h2>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {BATCH_STEPS.map((step) => {
-          const on = draft.selected.includes(step.id)
-          return (
-            <li key={step.id} className="border-line bg-paper rounded-[16px] border p-4">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={() => toggle(step.id)}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="text-ink block text-sm font-medium">{step.label}</span>
-                  <span className="text-faint block text-xs">{step.hint}</span>
-                </span>
-              </label>
-              {on && step.id === 'replace_background' && (
-                <input
-                  value={draft.prompt}
-                  onChange={(event) => onChange({ ...draft, prompt: event.target.value })}
-                  placeholder="例如：浅木色桌面，晨光"
-                  className="border-line mt-3 w-full rounded-[10px] border px-3 py-2 text-xs outline-none"
-                />
-              )}
-              {on && step.id === 'adjust_image' && (
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  <Slider
-                    label="亮度"
-                    value={draft.brightness}
-                    onChange={(brightness) => onChange({ ...draft, brightness })}
-                  />
-                  <Slider
-                    label="对比"
-                    value={draft.contrast}
-                    onChange={(contrast) => onChange({ ...draft, contrast })}
-                  />
-                  <Slider
-                    label="饱和"
-                    value={draft.saturation}
-                    onChange={(saturation) => onChange({ ...draft, saturation })}
-                  />
-                </div>
-              )}
-              {on && step.id === 'upscale_image' && (
-                <div className="mt-3 flex gap-2">
-                  {([2, 4] as const).map((scale) => (
-                    <button
-                      key={scale}
-                      type="button"
-                      onClick={() => onChange({ ...draft, scale })}
-                      className={`rounded-control px-3 py-1.5 text-xs ${
-                        draft.scale === scale ? 'bg-ink text-white' : 'border-line text-muted border'
-                      }`}
-                    >
-                      {scale} 倍
-                    </button>
-                  ))}
-                </div>
-              )}
-              {on && step.id === 'expand_canvas' && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {EXPAND_RATIOS.map((ratio) => (
-                    <button
-                      key={ratio}
-                      type="button"
-                      onClick={() => onChange({ ...draft, expandRatio: ratio })}
-                      className={`rounded-control px-3 py-1.5 text-xs ${
-                        draft.expandRatio === ratio
-                          ? 'bg-ink text-white'
-                          : 'border-line text-muted border'
-                      }`}
-                    >
-                      {ratio}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {on && step.id === 'prepare_delivery_sizes' && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(['1:1', '4:5', '9:16'] as const).map((ratio) => (
-                    <button
-                      key={ratio}
-                      type="button"
-                      onClick={() => toggleDelivery(ratio)}
-                      className={`rounded-control px-3 py-1.5 text-xs ${
-                        draft.delivery.includes(ratio)
-                          ? 'bg-ink text-white'
-                          : 'border-line text-muted border'
-                      }`}
-                    >
-                      {ratio}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+  const on = (id: BatchTool) => draft.selected.includes(id)
 
-      <div className="mt-4 flex items-center gap-3">
-        <span className="text-muted text-xs">导出格式</span>
-        {(['png', 'jpg'] as const).map((fmt) => (
-          <label key={fmt} className="text-ink flex items-center gap-1.5 text-xs">
-            <input
-              type="checkbox"
-              checked={draft.formats.includes(fmt)}
-              onChange={() => toggleFormat(fmt)}
-            />
-            {fmt.toUpperCase()}
-          </label>
-        ))}
-      </div>
-    </section>
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <StepCard
+        title="去背景"
+        hint="去掉背景，保留主体"
+        on={on('remove_background')}
+        onToggle={() => toggle('remove_background')}
+      >
+        <div className="flex items-stretch gap-3">
+          <div
+            className="relative h-[96px] flex-1 overflow-hidden rounded-[10px]"
+            style={{
+              backgroundImage:
+                'linear-gradient(45deg,#1b2233 25%,transparent 25%,transparent 75%,#1b2233 75%),linear-gradient(45deg,#1b2233 25%,transparent 25%,transparent 75%,#1b2233 75%)',
+              backgroundSize: '16px 16px',
+              backgroundPosition: '0 0,8px 8px',
+            }}
+          >
+            {firstAsset && (
+              <img src={firstAsset.url} alt="" className="size-full object-cover opacity-95" />
+            )}
+          </div>
+          <p className="text-faint flex w-[104px] shrink-0 items-end text-[13px] leading-relaxed">
+            ✦ AI 识别主体，边缘自然干净
+          </p>
+        </div>
+      </StepCard>
+
+      <StepCard
+        title="换背景"
+        hint="按描述替换背景"
+        on={on('replace_background')}
+        onToggle={() => toggle('replace_background')}
+      >
+        <input
+          value={draft.prompt}
+          onChange={(event) => onChange({ ...draft, prompt: event.target.value })}
+          placeholder="例如：浅木色桌面，晨光"
+          className="border-line text-ink placeholder:text-faint focus:border-brand/60 w-full rounded-[9px] border bg-black/20 px-3 py-2 text-[13px] outline-none transition-colors"
+        />
+        <p className="text-faint mt-2 text-[13px]">或选择预设背景</p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {BG_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => onChange({ ...draft, prompt: preset.prompt })}
+              className={`rounded-[8px] border px-2.5 py-1.5 text-xs transition-colors ${
+                draft.prompt === preset.prompt
+                  ? 'border-brand/60 bg-brand-soft text-brand-strong'
+                  : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </StepCard>
+
+      <StepCard
+        title="调色"
+        hint="亮度、对比度、饱和度"
+        on={on('adjust_image')}
+        onToggle={() => toggle('adjust_image')}
+      >
+        <div className="space-y-2">
+          <Slider
+            label="亮度"
+            value={draft.brightness}
+            onChange={(brightness) => onChange({ ...draft, brightness })}
+          />
+          <Slider
+            label="对比度"
+            value={draft.contrast}
+            onChange={(contrast) => onChange({ ...draft, contrast })}
+          />
+          <Slider
+            label="饱和度"
+            value={draft.saturation}
+            onChange={(saturation) => onChange({ ...draft, saturation })}
+          />
+        </div>
+      </StepCard>
+
+      <StepCard
+        title="超分"
+        hint="提高分辨率"
+        on={on('upscale_image')}
+        onToggle={() => toggle('upscale_image')}
+      >
+        <div className="flex gap-2">
+          {([2, 4] as const).map((scale) => (
+            <button
+              key={scale}
+              type="button"
+              onClick={() => onChange({ ...draft, scale })}
+              className={`flex-1 rounded-[9px] border px-3 py-2 text-[13px] font-medium transition-colors ${
+                draft.scale === scale
+                  ? 'border-brand/60 bg-brand/85 text-white'
+                  : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              {scale} 倍
+            </button>
+          ))}
+        </div>
+        <p className="text-faint mt-2 text-[13px]">推荐 4 倍，兼顾画质与速度</p>
+      </StepCard>
+
+      <StepCard
+        title="扩图"
+        hint="扩展到指定比例"
+        on={on('expand_canvas')}
+        onToggle={() => toggle('expand_canvas')}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {EXPAND_RATIOS.map((ratio) => (
+            <button
+              key={ratio}
+              type="button"
+              onClick={() => onChange({ ...draft, expandRatio: ratio })}
+              className={`rounded-[8px] border px-3 py-1.5 text-[13px] transition-colors ${
+                draft.expandRatio === ratio
+                  ? 'border-brand/60 bg-brand-soft text-brand-strong'
+                  : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              {ratio}
+            </button>
+          ))}
+        </div>
+        <p className="text-faint mt-2 text-[13px]">智能扩展，保持主体自然</p>
+      </StepCard>
+
+      <StepCard
+        title="投放尺寸"
+        hint="完整放入 1:1 / 4:5 / 9:16"
+        on={on('prepare_delivery_sizes')}
+        onToggle={() => toggle('prepare_delivery_sizes')}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {(['1:1', '4:5', '9:16'] as const).map((ratio) => (
+            <button
+              key={ratio}
+              type="button"
+              onClick={() => toggleDelivery(ratio)}
+              className={`rounded-[8px] border px-3 py-1.5 text-[13px] transition-colors ${
+                draft.delivery.includes(ratio)
+                  ? 'border-brand/60 bg-brand-soft text-brand-strong'
+                  : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              {ratio}
+            </button>
+          ))}
+        </div>
+        <p className="text-faint mt-2 text-[13px]">根据平台推荐尺寸，自动适配</p>
+      </StepCard>
+    </div>
+  )
+}
+
+function StepCard({
+  title,
+  hint,
+  on,
+  onToggle,
+  children,
+}: {
+  title: string
+  hint: string
+  on: boolean
+  onToggle: () => void
+  children?: React.ReactNode
+}) {
+  return (
+    <div
+      className={`rounded-[16px] border p-4 transition-colors ${
+        on ? 'border-brand/45 bg-brand-soft/40' : 'border-line bg-white/[0.02]'
+      }`}
+    >
+      <label className="flex cursor-pointer items-start gap-3">
+        <span
+          className={`mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border-2 text-[10px] transition-colors ${
+            on ? 'border-brand bg-brand text-white' : 'border-line-strong text-transparent'
+          }`}
+          aria-hidden
+        >
+          ✓
+        </span>
+        <input type="checkbox" checked={on} onChange={onToggle} className="sr-only" />
+        <span>
+          <span className="text-ink block text-[15px] font-semibold">{title}</span>
+          <span className="text-faint block text-[13px]">{hint}</span>
+        </span>
+      </label>
+      {on && children && <div className="mt-3">{children}</div>}
+    </div>
   )
 }
 
@@ -412,8 +648,8 @@ function Slider({
   onChange: (value: number) => void
 }) {
   return (
-    <label className="text-faint block text-xs">
-      {label}
+    <label className="flex items-center gap-3">
+      <span className="text-faint w-12 shrink-0 text-[13px]">{label}</span>
       <input
         type="range"
         min={-1}
@@ -421,15 +657,57 @@ function Slider({
         step={0.05}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="mt-1 w-full"
+        className="flex-1"
       />
+      <span className="text-muted w-9 shrink-0 text-right text-[13px] tabular-nums">
+        {value > 0 ? '+' : ''}
+        {Math.round(value * 100)}
+      </span>
     </label>
   )
 }
 
-function statusLabel(status: string) {
-  if (status === 'succeeded') return '已完成'
-  if (status === 'failed') return '失败'
-  if (status === 'running') return '处理中'
-  return '等待中'
+function FormatChip({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[13px] transition-colors ${
+        active ? 'text-ink' : 'text-faint hover:text-muted'
+      }`}
+    >
+      <span
+        aria-hidden
+        className={`grid size-4 place-items-center rounded-full border-2 ${
+          active ? 'border-brand bg-brand text-white' : 'border-line-strong text-transparent'
+        }`}
+      >
+        <span className="size-1 rounded-full bg-current" />
+      </span>
+      {label}
+    </button>
+  )
+}
+
+function SectionTitle({ index, title }: { index: string; title: string }) {
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <span className="text-brand-strong bg-brand-soft grid size-6 place-items-center rounded-[7px] text-[13px] font-semibold">
+        {index}
+      </span>
+      <h2 className="text-ink text-[17px] font-semibold">
+        {index === '2' ? '⚙ ' : ''}
+        {title}
+      </h2>
+    </div>
+  )
 }
