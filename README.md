@@ -2,7 +2,7 @@
 
 Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md` 的章节顺序实现。
 
-当前完成：教程第 1–8 章——项目初始化与认证、素材与生成队列、画布与会话、工具外壳与 Agent、像素与 AI 工具、选区与局部编辑、图层拆分与图层操作。
+当前完成：教程第 1–9 章——项目初始化与认证、素材与生成队列、画布与会话、工具外壳与 Agent、像素与 AI 工具、选区与局部编辑、图层拆分与图层操作、多步计划与人机协作。
 
 ## 环境
 
@@ -211,7 +211,10 @@ app.image.agnes.api-key=你的 Key
 - 规划器通过 `app.agent.provider` 选择：默认 `mock`（关键词规则，无需 Key）；`openai` 走 OpenAI 兼容的 `/chat/completions`（默认 DashScope 兼容模式），未配置 Key 时自动回退 Mock
 - 工具签名来自 `ToolRegistry`：服务端校验与模型函数调用共用同一份 JSON Schema，`scale_layer` 的界面专用 `x/y` 对模型隐藏
 - 单步计划立即执行；多步计划先落为 `queued`，用户确认后按顺序执行，每步创建 `tool_runs` 并写 `edit_history`
-- 异步步骤提交后本轮停在 `running`，任务终态由 `ToolRunExecutor` 回调 `continuePlan` 回填步骤并继续后续步骤
+- 计划落库前整体校验：步数 ≤ 8、步骤 id 唯一、工具已注册、参数按 schema、依赖存在且无环；有问题整轮 `failed`，不执行任何步骤
+- `needs_approval` 工具（`replace_background`、`expand_canvas`）在计划里进入 `waiting`，单步也要确认；确认后 `waiting → pending` 并标记 `approved`，步骤返回 `needs_approval` 供界面显示「需确认」
+- 取消计划时先把已提交的 `queued/running` 任务置为 `canceled`，再取消剩余步骤
+- 异步步骤提交后本轮停在 `running`，任务终态由 `ToolRunExecutor` 回调 `continuePlan` 回填步骤并继续后续步骤；同一回调重复到达不会重复执行
 - 步骤状态随执行实时写回 `agent_runs.plan`，刷新后按落库状态恢复；失败的步骤返回可读错误，可重试
 - 发送时读取当前选区，把 `mask_asset_id` 钉进所有带该参数的计划步骤；第一步执行后 revision 会变，后续步骤靠显式 id 继续使用同一张遮罩
 - 规划模型不可用、返回未知工具或非法参数时不会污染会话：本轮落为 `failed` 或直接给出中文说明
@@ -223,6 +226,8 @@ app.image.agnes.api-key=你的 Key
 ```
 
 集成测试使用 `retouch_test` 库，需先执行 `docs/sql/init.sql`；素材与生成链路测试还需要本机 MinIO 与 Redis 在运行（不可用时自动跳过）。
+
+Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令集的工具序列与参数合法性，`ImageQualityTest` 覆盖 alpha IoU、MAE、PSNR、contain 四项像素指标；全部走 Mock，不请求外部模型。
 
 ## 配置
 
@@ -269,5 +274,9 @@ app.image.agnes.api-key=你的 Key
 - [x] 一键拆层（背景 + 主体、文字保留、重复拆层幂等）与 Agent 调用
 - [x] 选区提升为图层（未拆层 / 已拆层写回、遮罩哈希幂等、成功后清除选区）
 - [x] 渲染一致性测试（缩放 / 旋转 / 负缩放 / 透明度 / 文字居中与排除）
+- [x] 计划落库前校验（步数、id、工具、参数、依赖、环）与坏计划整体拒绝
+- [x] `needsApproval` 审批门控（单步与多步）与计划卡片「需确认」
+- [x] 取消计划时撤销已排队任务；重复回调不重复执行
+- [x] Agent 质量评测（工具序列 + alpha IoU / MAE / PSNR / contain）
 
 后续章节（部署）按教程继续。
