@@ -2,7 +2,6 @@ package com.lc.aiphotoediting.pixels;
 
 import com.lc.aiphotoediting.selection.MaskOps;
 
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.security.MessageDigest;
@@ -16,7 +15,6 @@ import java.util.Optional;
  */
 public final class SplitPixels {
 
-    private static final int RING_RADIUS = 4;
     private static final int[] BLUR_RADII = {24, 12, 5};
 
     private SplitPixels() {
@@ -114,25 +112,58 @@ public final class SplitPixels {
     }
 
     /**
-     * 先用边界平均色铺底，再按由粗到细的多级模糊把空洞抹平。
+     * 洞内每个像素取最近洞外像素的颜色（多源 BFS），再按由粗到细的多级模糊抹平接缝。
+     * 相比整洞铺同一平均色，能保留天空渐变、木纹等背景的局部走向，模型修补时更自然。
      * 洞外像素保持原样，供后续模型修补前使用。
      */
     public static byte[] fillBackground(byte[] source, BufferedImage mask) {
         BufferedImage image = argb(source);
         int width = image.getWidth();
         int height = image.getHeight();
+        int total = width * height;
+        int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
 
-        BufferedImage grown = MaskOps.dilate(mask, RING_RADIUS);
-        Color seed = meanAround(image, grown, mask);
-        BufferedImage patched = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        boolean[] hole = new boolean[total];
+        boolean[] reached = new boolean[total];
+        int[] colors = new int[total];
+        int[] queue = new int[total];
+        int head = 0;
+        int tail = 0;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                int pixel = sample(mask, x, y) == 0
-                        ? image.getRGB(x, y)
-                        : seed.getRGB();
-                patched.setRGB(x, y, pixel);
+                int index = y * width + x;
+                hole[index] = sample(mask, x, y) > 0;
+                if (!hole[index]) {
+                    reached[index] = true;
+                    colors[index] = pixels[index];
+                    queue[tail++] = index;
+                }
             }
         }
+        if (tail == 0) {
+            return MaskOps.png(image);
+        }
+
+        while (head < tail) {
+            int index = queue[head++];
+            int x = index % width;
+            int y = index / width;
+            if (x > 0) {
+                tail = spread(index - 1, index, hole, reached, colors, queue, tail);
+            }
+            if (x + 1 < width) {
+                tail = spread(index + 1, index, hole, reached, colors, queue, tail);
+            }
+            if (y > 0) {
+                tail = spread(index - width, index, hole, reached, colors, queue, tail);
+            }
+            if (y + 1 < height) {
+                tail = spread(index + width, index, hole, reached, colors, queue, tail);
+            }
+        }
+
+        BufferedImage patched = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        patched.setRGB(0, 0, width, height, colors, 0, width);
 
         for (int radius : BLUR_RADII) {
             BufferedImage blurred = boxBlur(patched, radius);
@@ -148,44 +179,15 @@ public final class SplitPixels {
         return MaskOps.png(patched);
     }
 
-    /**
-     * 取遮罩外圈的平均色；外圈没有像素时退回洞外整体平均色。
-     */
-    private static Color meanAround(BufferedImage image, BufferedImage grown, BufferedImage mask) {
-        long red = 0;
-        long green = 0;
-        long blue = 0;
-        long count = 0;
-        for (int y = 0; y < image.getHeight(); y++) {
-            for (int x = 0; x < image.getWidth(); x++) {
-                if (sample(grown, x, y) < 16 || sample(mask, x, y) > 0) {
-                    continue;
-                }
-                int pixel = image.getRGB(x, y);
-                red += (pixel >> 16) & 0xFF;
-                green += (pixel >> 8) & 0xFF;
-                blue += pixel & 0xFF;
-                count++;
-            }
+    private static int spread(int index, int from, boolean[] hole, boolean[] reached,
+                              int[] colors, int[] queue, int tail) {
+        if (!hole[index] || reached[index]) {
+            return tail;
         }
-        if (count == 0) {
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    if (sample(mask, x, y) > 0) {
-                        continue;
-                    }
-                    int pixel = image.getRGB(x, y);
-                    red += (pixel >> 16) & 0xFF;
-                    green += (pixel >> 8) & 0xFF;
-                    blue += pixel & 0xFF;
-                    count++;
-                }
-            }
-        }
-        if (count == 0) {
-            return Color.BLACK;
-        }
-        return new Color((int) (red / count), (int) (green / count), (int) (blue / count));
+        reached[index] = true;
+        colors[index] = colors[from];
+        queue[tail++] = index;
+        return tail;
     }
 
     /**

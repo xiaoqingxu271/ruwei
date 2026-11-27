@@ -10,11 +10,22 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 /**
- * 纯 Java 像素工具：十一参调色与四角抠图。只处理 8 位 sRGB，输出 PNG 并保留 alpha。
+ * 纯 Java 像素工具：十一参调色与边缘连通抠图。只处理 8 位 sRGB，输出 PNG 并保留 alpha。
  */
 public final class ImagePixels {
 
-    private static final double CORNER_TOLERANCE = 28;
+    /** 与相邻背景像素的容差：允许颜色沿渐变缓慢过渡。 */
+    private static final int LOCAL_TOLERANCE_SQ = 24 * 24;
+    /** 与任意边缘背景样本的容差：限制渐变只能停留在背景色域内，避免顺着柔边吃进主体。 */
+    private static final int KEY_TOLERANCE_SQ = 44 * 44;
+    private static final int PALETTE_BITS = 4;
+    private static final int PALETTE_SIZE = 1 << (3 * PALETTE_BITS);
+    private static final int PALETTE_MASK = (1 << PALETTE_BITS) - 1;
+    /** 连通生长移除超过该比例时视为可能吃进主体，改用保守兜底。 */
+    private static final double GUARD_RATIO = 0.93;
+    /** 兜底结果比连通生长少移除这么多（占比）时，才认为确实发生了误吃。 */
+    private static final double GUARD_MARGIN = 0.15;
+    private static final int CORNER_TOLERANCE = 28;
 
     private ImagePixels() {
     }
@@ -58,7 +69,9 @@ public final class ImagePixels {
     }
 
     /**
-     * 以四角平均色为背景色，容差内的像素变透明。适用于白底/纯色背景商品图。
+     * 从图像边缘出发做连通生长：相邻像素颜色接近即视为背景，遇到纹理边界时
+     * 再与边缘样本色比较，因此渐变、阴影和多种背景色都能处理；主体内部即使
+     * 与背景同色也不会被挖掉。适用于主体不贴边的商品图与场景图。
      */
     public static byte[] removeBackground(byte[] data) {
         BufferedImage image = toArgb(data);
@@ -66,9 +79,79 @@ public final class ImagePixels {
         int height = image.getHeight();
         int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
 
-        int keyRed = 0;
-        int keyGreen = 0;
-        int keyBlue = 0;
+        boolean[] background = new boolean[pixels.length];
+        int[] palette = new int[PALETTE_SIZE];
+        boolean[] hasPalette = new boolean[PALETTE_SIZE];
+        int[] queue = new int[pixels.length];
+        int head = 0;
+        int tail = 0;
+
+        for (int x = 0; x < width; x++) {
+            tail = seed(x, pixels, background, palette, hasPalette, queue, tail);
+            tail = seed((height - 1) * width + x, pixels, background, palette, hasPalette, queue, tail);
+        }
+        for (int y = 0; y < height; y++) {
+            tail = seed(y * width, pixels, background, palette, hasPalette, queue, tail);
+            tail = seed(y * width + width - 1, pixels, background, palette, hasPalette, queue, tail);
+        }
+
+        while (head < tail) {
+            int index = queue[head++];
+            int x = index % width;
+            int y = index / width;
+            if (x > 0) {
+                tail = grow(index - 1, index, pixels, background, palette, hasPalette, queue, tail);
+            }
+            if (x + 1 < width) {
+                tail = grow(index + 1, index, pixels, background, palette, hasPalette, queue, tail);
+            }
+            if (y > 0) {
+                tail = grow(index - width, index, pixels, background, palette, hasPalette, queue, tail);
+            }
+            if (y + 1 < height) {
+                tail = grow(index + width, index, pixels, background, palette, hasPalette, queue, tail);
+            }
+        }
+
+        boolean[] cut = background;
+        int removed = count(background);
+        if (removed > pixels.length * GUARD_RATIO) {
+            // 颜色接近的低对比柔边会让生长一路吃进主体（白杯配亮背景等）。
+            // 移除面积异常大、且四角键色确实圈出了一块主体时，退回保守结果，
+            // 宁可留一点背景也不丢主体；多色背景下图不了键色（移除太少），仍用生长结果。
+            boolean[] keyed = cornerKey(pixels, width, height);
+            int keyRemoved = count(keyed);
+            boolean keyFindsSubject = keyRemoved >= pixels.length * 0.3;
+            if (keyFindsSubject && keyRemoved < removed - pixels.length * GUARD_MARGIN) {
+                cut = keyed;
+            }
+        }
+
+        for (int index = 0; index < pixels.length; index++) {
+            if (cut[index] || (pixels[index] >>> 24) == 0) {
+                pixels[index] &= 0x00FFFFFF;
+            }
+        }
+
+        image.setRGB(0, 0, width, height, pixels, 0, width);
+        return png(image);
+    }
+
+    private static int count(boolean[] mask) {
+        int total = 0;
+        for (boolean value : mask) {
+            if (value) {
+                total++;
+            }
+        }
+        return total;
+    }
+
+    /** 兜底：四角平均色的键色抠图，对白底商品图稳定，但处理不了多色背景。 */
+    private static boolean[] cornerKey(int[] pixels, int width, int height) {
+        int red = 0;
+        int green = 0;
+        int blue = 0;
         int[] corners = {
                 pixels[0],
                 pixels[width - 1],
@@ -76,28 +159,103 @@ public final class ImagePixels {
                 pixels[height * width - 1]
         };
         for (int corner : corners) {
-            keyRed += (corner >> 16) & 0xFF;
-            keyGreen += (corner >> 8) & 0xFF;
-            keyBlue += corner & 0xFF;
+            red += (corner >> 16) & 0xFF;
+            green += (corner >> 8) & 0xFF;
+            blue += corner & 0xFF;
         }
-        keyRed /= corners.length;
-        keyGreen /= corners.length;
-        keyBlue /= corners.length;
-
-        double toleranceSquared = CORNER_TOLERANCE * CORNER_TOLERANCE;
+        red /= corners.length;
+        green /= corners.length;
+        blue /= corners.length;
+        int key = 0xFF000000 | (red << 16) | (green << 8) | blue;
+        boolean[] mask = new boolean[pixels.length];
+        int tolerance = CORNER_TOLERANCE * CORNER_TOLERANCE;
         for (int index = 0; index < pixels.length; index++) {
-            int pixel = pixels[index];
-            int red = (pixel >> 16) & 0xFF;
-            int green = (pixel >> 8) & 0xFF;
-            int blue = pixel & 0xFF;
-            double distance = square(red - keyRed) + square(green - keyGreen) + square(blue - keyBlue);
-            if (distance <= toleranceSquared) {
-                pixels[index] = pixel & 0x00FFFFFF;
+            mask[index] = squareDistance(pixels[index], key) <= tolerance;
+        }
+        return mask;
+    }
+
+    /** 边缘像素直接作为背景种子，同时记入边缘样本色。 */
+    private static int seed(int index, int[] pixels, boolean[] background,
+                            int[] palette, boolean[] hasPalette, int[] queue, int tail) {
+        if (!background[index]) {
+            background[index] = true;
+            queue[tail++] = index;
+        }
+        int bin = binOf(pixels[index]);
+        if (!hasPalette[bin] && (pixels[index] >>> 24) > 0) {
+            hasPalette[bin] = true;
+            palette[bin] = pixels[index];
+        }
+        return tail;
+    }
+
+    /**
+     * 与已确认的背景相邻，且颜色既贴近相邻像素、又不超出边缘样本色域时才扩散。
+     * 两个条件缺一不可：只看局部会顺着柔和边缘吃进主体，只看色域会挖掉主体内部
+     * 与背景同色的区域。
+     */
+    private static int grow(int index, int from, int[] pixels, boolean[] background,
+                            int[] palette, boolean[] hasPalette, int[] queue, int tail) {
+        if (background[index]) {
+            return tail;
+        }
+        int pixel = pixels[index];
+        boolean isBackground = (pixel >>> 24) == 0
+                || (squareDistance(pixel, pixels[from]) <= LOCAL_TOLERANCE_SQ
+                && nearPalette(pixel, palette, hasPalette));
+        if (isBackground) {
+            background[index] = true;
+            queue[tail++] = index;
+        }
+        return tail;
+    }
+
+    private static boolean nearPalette(int pixel, int[] palette, boolean[] hasPalette) {
+        int red = (pixel >> 16) & 0xFF;
+        int green = (pixel >> 8) & 0xFF;
+        int blue = pixel & 0xFF;
+        int redBin = red >> (8 - PALETTE_BITS);
+        int greenBin = green >> (8 - PALETTE_BITS);
+        int blueBin = blue >> (8 - PALETTE_BITS);
+        for (int dr = -1; dr <= 1; dr++) {
+            int r = redBin + dr;
+            if (r < 0 || r > PALETTE_MASK) {
+                continue;
+            }
+            for (int dg = -1; dg <= 1; dg++) {
+                int g = greenBin + dg;
+                if (g < 0 || g > PALETTE_MASK) {
+                    continue;
+                }
+                for (int db = -1; db <= 1; db++) {
+                    int b = blueBin + db;
+                    if (b < 0 || b > PALETTE_MASK) {
+                        continue;
+                    }
+                    int bin = (r << (2 * PALETTE_BITS)) | (g << PALETTE_BITS) | b;
+                    if (hasPalette[bin]
+                            && squareDistance(pixel, palette[bin]) <= KEY_TOLERANCE_SQ) {
+                        return true;
+                    }
+                }
             }
         }
+        return false;
+    }
 
-        image.setRGB(0, 0, width, height, pixels, 0, width);
-        return png(image);
+    private static int binOf(int pixel) {
+        int red = ((pixel >> 16) & 0xFF) >> (8 - PALETTE_BITS);
+        int green = ((pixel >> 8) & 0xFF) >> (8 - PALETTE_BITS);
+        int blue = (pixel & 0xFF) >> (8 - PALETTE_BITS);
+        return (red << (2 * PALETTE_BITS)) | (green << PALETTE_BITS) | blue;
+    }
+
+    private static int squareDistance(int first, int second) {
+        int red = ((first >> 16) & 0xFF) - ((second >> 16) & 0xFF);
+        int green = ((first >> 8) & 0xFF) - ((second >> 8) & 0xFF);
+        int blue = (first & 0xFF) - (second & 0xFF);
+        return red * red + green * green + blue * blue;
     }
 
     private static void applyBrightness(int[] pixels, double amount) {
@@ -349,9 +507,5 @@ public final class ImagePixels {
 
     private static int clamp(double value) {
         return (int) Math.max(0, Math.min(255, Math.round(value)));
-    }
-
-    private static double square(double value) {
-        return value * value;
     }
 }

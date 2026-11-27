@@ -93,6 +93,19 @@ class SplitPixelsTest {
     }
 
     @Test
+    void fillsHoleWithNearestBackgroundColors() {
+        BufferedImage source = canvas(240, 160, Color.WHITE);
+        fill(source, 0, 0, 120, 160, new Color(220, 220, 220));
+        fill(source, 120, 0, 120, 160, new Color(40, 40, 40));
+
+        byte[] filled = SplitPixels.fillBackground(png(source), rectMask(240, 160, 80, 40, 80, 80));
+        BufferedImage image = MaskOps.decode(filled);
+
+        // 洞左半边应接近左侧浅背景，右半边接近右侧深背景，而不是整洞一个平均色
+        assertThat(red(image, 90, 80)).isGreaterThan(red(image, 150, 80) + 40);
+    }
+
+    @Test
     void maskHashIsStableAndShort() {
         BufferedImage first = rectMask(30, 30, 5, 5, 10, 10);
         BufferedImage second = rectMask(30, 30, 5, 5, 10, 10);

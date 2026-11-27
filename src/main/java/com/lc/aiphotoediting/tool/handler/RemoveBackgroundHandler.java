@@ -16,7 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 
 /**
- * 去背景：四角颜色抠图，结果作为 subject 素材写回目标图层。
+ * 去背景：从图像边缘连通生长抠除背景，结果作为 subject 素材写回目标图层。
  */
 @Component
 public class RemoveBackgroundHandler implements ToolHandler {

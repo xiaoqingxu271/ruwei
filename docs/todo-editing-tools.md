@@ -63,8 +63,9 @@ ToolInvoke = {run: Run, session: SessionDetail}
 4. **Agent 计划按任务完成事件续跑**
    - 异步步骤提交后计划停在 `running`，步骤写 `run_id`；
    - 任务终态后 `AgentService.continuePlan(runId)` 回填步骤状态并继续后续步骤。
-5. **去背景先做四角兜底**
-   - 白底/纯色背景商品图用四角采样 + 距离阈值即可抠干净；
+5. **去背景先做边缘连通兜底**
+   - 从图像边缘做连通生长：相邻颜色容差 + 边缘样本色域双重约束，能处理渐变与多色背景；
+   - 移除面积异常大时退回四角键色，避免顺着低对比柔边吃进主体；
    - ONNX Runtime 与 U2Net 模型文件体积大、测试不可离线跑，等有明确模型分发方式再单独引入。
 6. **结果写回规则**
    - `writeLayerImage`：多层只改指定层、不拍平、不切当前图；单图同步 `adopt_asset_id`。
@@ -86,9 +87,9 @@ ToolInvoke = {run: Run, session: SessionDetail}
 
 ## M6.2 像素工具：调色与去背景 ✅
 
-- [x] `pixels/ImagePixels`：11 参调色、四角抠图、PNG 编码，保留 alpha
+- [x] `pixels/ImagePixels`：11 参调色、边缘连通抠图（四角兜底）、PNG 编码，保留 alpha
 - [x] `AdjustImageHandler`：读目标层 → 调色 → 新素材 → 写回图层
-- [x] `RemoveBackgroundHandler`：读目标层 → 四角抠图 → `subject` 素材 → 写回
+- [x] `RemoveBackgroundHandler`：读目标层 → 边缘连通抠图 → `subject` 素材 → 写回
 - [x] 注册 `adjust_image / remove_background` 元数据与 MockPlanner 关键词
 - [x] 测试：`ImagePixelsTest`、`PixelToolTest`（入队/写回/采用/参数 422）、Agent 调色续跑
 - [x] 提交信息：`feat: 调色与去背景工具`

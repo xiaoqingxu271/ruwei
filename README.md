@@ -199,7 +199,7 @@ app.image.agnes.api-key=你的 Key
 - 工具请求 `{tool, params}` 先按 `ToolSpec` 的 schema 校验（缺参、类型、枚举、范围均为中文 422），再按 `queued` 同步执行或入队；`layer_id` 缺省时作用于最上层可见图像层，值为 `null` 视同未传
 - 异步工具完成后由执行外壳写回会话：新文档 / 采用图 / 图片墙 / `edit_history` / `revision` 一次提交；只有素材进图片墙时也会留下编辑记录
 - `GET /api/tools` 返回 `name/label/description/schema/queued/session_required/needs_approval`，前端工具栏与 Agent 共用
-- `adjust_image` 用 Java 像素循环实现 11 项调色（亮度、对比度、高光、阴影、色温、色调、饱和度、自然饱和度、锐化、清晰度、晕影），保留 alpha；`remove_background` 用四角平均色 + 容差抠图，结果标记为 `subject`
+- `adjust_image` 用 Java 像素循环实现 11 项调色（亮度、对比度、高光、阴影、色温、色调、饱和度、自然饱和度、锐化、清晰度、晕影），保留 alpha；`remove_background` 从图像边缘做连通生长（局部颜色容差 + 边缘样本色域双重约束），能处理渐变与多色背景，移除面积异常时退回四角键色兜底，结果标记为 `subject`
 - `replace_background` / `expand_canvas` 用当前画布拍平后调用 `ImageProvider`；`upscale_image` 在会话内拍平后本地插值。单图自动采用，已拆层或一次多张只进图片墙
 - `needs_approval` 目前只是元数据：`replace_background`、`expand_canvas` 标记为需要审批，拦截逻辑留到第 9 章
 - 选区存 Redis `selection:{sessionId}`（24 小时 TTL），只存 `revision`、`mask_asset_id` 与点选标记；画布 revision 变化后旧选区不再返回
@@ -208,7 +208,7 @@ app.image.agnes.api-key=你的 Key
 - 遮罩以 `kind=mask` 素材保存，返回签名 URL；参数错误 422，修订号过期 409「画布已更新，请重新选择」
 - `erase_region` / `replace_region` 需要选区：模型改整层后只把遮罩内结果合成回图层，选区外保持原字节；消除先把遮罩外扩 3 px，两者都羽化 1 px
 - 局部工具未点名 `layer_id` 时取选区覆盖的最上层可见图像；遮罩与该层无交集返回「选区没有覆盖到该图层」；成功后清除选区
-- `split_layers` 把画布拆成锁定的「背景」层与可移动的「主体」层：主体用四角抠图提取，背景先挖空主体再本地补洞、模型修补；文字层原样保留。背景层 id 固定，已拆过会直接返回当前文档，不递增 `revision`
+- `split_layers` 把画布拆成锁定的「背景」层与可移动的「主体」层：主体用边缘连通抠图提取，背景先挖空主体再按最近背景色传播补洞、模型修补；文字层原样保留。背景层 id 固定，已拆过会直接返回当前文档，不递增 `revision`
 - `promote_object_to_layer` 把当前选区提升为独立图层：按选区外接框抠图成层，原位置补背景；未拆层写回「背景 + 物体」，已拆层则合成背景、其他图像层在选区处打孔，物体层压在文字层下方
 - 提升以遮罩哈希（`source_hash` 前 16 位）做幂等键，重复提升同一选区直接返回当前文档、清除选区；没有选区返回「请先点选或涂抹要拆出的物体」
 - `include_text` 参数保留但暂不生成文字层：OCR 留到后续章节，接入后只需在拆层流程里补一步文字识别
@@ -278,7 +278,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 编辑器左栏对话与计划卡片联调
 - [x] 规划过程 SSE 流式（阶段 / 模型思考 / 已识别步骤实时可见，模型不支持时回退普通请求）
 - [x] 工具执行外壳（参数校验、异步入队、会话写回）与 `GET /api/tools`；Agent 异步步骤续跑
-- [x] 十一参调色与四角去背景（异步任务、写回图层、单图采用、Agent 调用）
+- [x] 十一参调色与边缘连通去背景（复杂背景四角兜底、异步任务、写回图层、单图采用、Agent 调用）
 - [x] AI 换背景、扩图与超分（拍平 / 写回 / 图片墙规则）
 - [x] 选区接口（点选魔法棒 / 笔刷 / 追加 / 清除），Redis 24h TTL + revision 失效
 - [x] 局部消除与替换（只合成遮罩内、跨层目标解析、成功后清除选区）
