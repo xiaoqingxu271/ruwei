@@ -6,7 +6,7 @@ import com.lc.aiphotoediting.asset.AssetService;
 import com.lc.aiphotoediting.asset.AssetSource;
 import com.lc.aiphotoediting.canvas.LayerDocument;
 import com.lc.aiphotoediting.canvas.SplitLayers;
-import com.lc.aiphotoediting.pixels.ImagePixels;
+import com.lc.aiphotoediting.pixels.MattingService;
 import com.lc.aiphotoediting.pixels.SplitPixels;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
@@ -36,18 +36,20 @@ public class SplitLayersHandler implements ToolHandler {
     private final SessionService sessions;
     private final SelectionService selections;
     private final SessionFlattener flattener;
+    private final MattingService matting;
     private final HoleFiller holes;
     private final AssetService assets;
     private final ObjectMapper objectMapper;
     private final ToolRunService runs;
 
     public SplitLayersHandler(SessionService sessions, SelectionService selections,
-                              SessionFlattener flattener, HoleFiller holes,
-                              AssetService assets, ObjectMapper objectMapper,
-                              ToolRunService runs) {
+                              SessionFlattener flattener, MattingService matting,
+                              HoleFiller holes, AssetService assets,
+                              ObjectMapper objectMapper, ToolRunService runs) {
         this.sessions = sessions;
         this.selections = selections;
         this.flattener = flattener;
+        this.matting = matting;
         this.holes = holes;
         this.assets = assets;
         this.objectMapper = objectMapper;
@@ -73,7 +75,7 @@ public class SplitLayersHandler implements ToolHandler {
         byte[] source = flattener.flatten(run.getUserId(), document);
 
         runs.report(run.getId(), 35, "分离主体", null);
-        byte[] subject = ImagePixels.removeBackground(source);
+        byte[] subject = matting.removeBackground(source);
         BufferedImage mask = MaskOps.alphaMask(subject);
         if (MaskOps.isEmpty(mask)) {
             throw new ToolException("没有识别到主体，请换一张主体更清晰的图");

@@ -18,7 +18,7 @@
 
 - 选区与 `mask_asset_id`（第 7 章）
 - `split_layers` / `promote_object_to_layer`（第 8 章）
-- U2Net ONNX 推理：本章先去背景用四角颜色抠图，ONNX 模型与依赖留到确有模型文件时再引入（见「关键决策」）
+- ~~U2Net ONNX 推理~~：已补做（见 M6.4），本章其余范围不变
 - 工具审批流：`needs_approval` 只作为元数据返回，拦截逻辑留给第 9 章
 
 ## 接口契约
@@ -66,7 +66,7 @@ ToolInvoke = {run: Run, session: SessionDetail}
 5. **去背景先做边缘连通兜底**
    - 从图像边缘做连通生长：相邻颜色容差 + 边缘样本色域双重约束，能处理渐变与多色背景；
    - 移除面积异常大时退回四角键色，避免顺着低对比柔边吃进主体；
-   - ONNX Runtime 与 U2Net 模型文件体积大、测试不可离线跑，等有明确模型分发方式再单独引入。
+   - 当时未引入 ONNX：模型分发方式未定。后续 M6.4 已接入 U2Net，边缘连通保留为模型缺失/推理失败时的降级路径。
 6. **结果写回规则**
    - `writeLayerImage`：多层只改指定层、不拍平、不切当前图；单图同步 `adopt_asset_id`。
    - 只进图片墙的结果仍写 `edit_history` 并递增 `revision`，用户能在编辑记录里找到这次生成。
@@ -105,6 +105,17 @@ ToolInvoke = {run: Run, session: SessionDetail}
 - [x] 测试：`AiToolTest`（单图/多图/多层/扩图/超分）、Agent 多步确认后连续续跑
 - [x] 前端联调与 README 更新
 - [x] 提交信息：`feat: AI 换背景、扩图与超分工具`
+
+## M6.4 U2Net ONNX 抠图 ✅
+
+- [x] 引入 ONNX Runtime 1.20.0（1.31.x 在 Windows + JDK 21 上创建环境即崩溃）
+- [x] `models/u2netp.onnx`（4.4 MB，Apache-2.0）与来源/哈希说明
+- [x] `MattingProperties`：`provider` / `model-path` / `threads`
+- [x] `U2NetMatte`：320×320 预处理、单通道显著图、双线性放大、与原 alpha 相乘
+- [x] `MattingService`：`auto` 懒加载、`corner` 强制降级、模型缺失/加载/推理失败自动回退
+- [x] `remove_background` 与 `split_layers` 改用 `MattingService`
+- [x] 测试：`U2NetMatteTest`（几何/归一化/真实推理）、`MattingServiceTest`（降级）
+- [x] README、CLAUDE.md 与拆层待办同步更新
 
 ## 风险与约定
 

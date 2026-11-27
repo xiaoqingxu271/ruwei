@@ -20,9 +20,10 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - **只在实际开发某个模块、真正用到某个库时，才往 `pom.xml` 添加该依赖**；不为后续章节预埋依赖。
 - 引入依赖时在当次提交或任务说明中写清用途，例如「JJWT：签发/校验会话令牌」。
 - 优先使用 Spring Boot BOM 管理的版本；仅 BOM 未管理的库才显式写 `<version>`。
-- 暂时用不到的依赖（如 Actuator、ONNX Runtime、OpenCV）等对应章节开始时再加。
+- 暂时用不到的依赖（如 Actuator、OpenCV）等对应章节开始时再加。
 
 **第 3 章已按需引入**：MinIO SDK、TwelveMonkeys WebP、`spring-boot-starter-data-redis`（Streams 任务队列 + Pub/Sub 进度推送）。
+**第 6 章已按需引入**：ONNX Runtime（U2Net 抠图推理，固定 1.20.0）。
 
 ### Spring Boot 4 注意
 
@@ -42,6 +43,14 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - Agnes（OpenAI 风格，`agnes-image-2.5-flash`）的真实 Key 只放被 git 忽略的 `local.properties` 或环境变量 `AGNES_API_KEY`，不得写入源码、文档或提交。
 - 模型只接受固定比例；4:5 请求最近的 3:4，返回后由 `ImageOps.normalize` 等比覆盖并居中裁切成交付尺寸。
 - 测试 profile 强制 `provider: mock`，测试不得请求外部模型。
+
+### 抠图（U2Net / ONNX）
+
+- 业务代码只依赖 `pixels/MattingService`；`remove_background` 与 `split_layers` 共用。
+- `app.matting.provider`：`auto`（默认，模型存在就用 U2Net）或 `corner`（强制本地边缘连通抠图）。模型缺失、加载或推理失败都必须降级，不能让工具失败。
+- 模型 `models/u2netp.onnx`（4.4 MB，Apache-2.0）随仓库提供；换完整版只改 `app.matting.model-path`。
+- ONNX Runtime 固定 **1.20.0**：1.31.x 在 Windows + JDK 21 上创建环境即崩溃。升级前先跑 `U2NetMatteTest` 的真实推理用例。
+- 测试 profile 强制 `app.matting.provider: corner`，测试不得依赖模型文件；真实推理用例用 `Assumptions` 在模型缺失时跳过。
 
 ### 画布与会话
 

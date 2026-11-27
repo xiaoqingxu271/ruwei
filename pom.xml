@@ -32,6 +32,7 @@
         <springdoc.version>3.2.1</springdoc.version>
         <minio.version>8.5.17</minio.version>
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
+        <onnxruntime.version>1.20.0</onnxruntime.version>
     </properties>
     <dependencies>
         <dependency>
@@ -105,6 +106,14 @@
             <groupId>com.twelvemonkeys.imageio</groupId>
             <artifactId>imageio-webp</artifactId>
             <version>${twelvemonkeys.version}</version>
+        </dependency>
+
+        <!-- U2Net 抠图推理（本地模型，无 Key 也可用）。
+             1.31.x 在 Windows + JDK 21 上加载即崩溃，锁 1.20.0，详见 models/README.md -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>${onnxruntime.version}</version>
         </dependency>
 
         <!-- Redis Streams 任务队列与 Pub/Sub 进度推送 -->

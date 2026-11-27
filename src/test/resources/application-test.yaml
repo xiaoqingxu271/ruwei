@@ -15,6 +15,9 @@ app:
     provider: mock
     mock:
       step-delay-ms: 0
+  matting:
+    # 测试不加载 ONNX 模型，固定走可断言的本地抠图
+    provider: corner
   queue:
     stream: retouch-test:runs
     consumer: test-worker

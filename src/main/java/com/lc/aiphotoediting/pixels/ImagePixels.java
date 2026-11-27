@@ -455,7 +455,7 @@ public final class ImagePixels {
         return result;
     }
 
-    private static BufferedImage toArgb(byte[] data) {
+    static BufferedImage toArgb(byte[] data) {
         if (data == null || data.length == 0) {
             throw new ToolException("图层图像为空");
         }
@@ -481,7 +481,7 @@ public final class ImagePixels {
         }
     }
 
-    private static byte[] png(BufferedImage image) {
+    static byte[] png(BufferedImage image) {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             if (!ImageIO.write(image, "png", output)) {
                 throw new ToolException("PNG 编码失败");
