@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 
 import type { PlanStep, StepStatus, Turn } from '@/api/agent'
@@ -18,20 +18,26 @@ const STEP_LABEL: Record<StepStatus, string> = {
   canceled: '已取消',
 }
 
-export default function AgentConversation({ sessionId }: { sessionId: string }) {
+export default function AgentConversation({
+  sessionId,
+  pendingText,
+}: {
+  sessionId: string
+  pendingText?: string | null
+}) {
   const { data: turns = [], isPending } = useTurns(sessionId)
   const end = useRef<HTMLDivElement>(null)
   const latest = turns.at(-1)
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
-  }, [turns.length, latest?.status])
+  }, [turns.length, latest?.status, pendingText])
 
   if (isPending) {
     return <p className="text-faint min-h-0 flex-1 px-4 py-4 text-xs">加载中…</p>
   }
 
-  if (turns.length === 0) {
+  if (turns.length === 0 && !pendingText) {
     return (
       <p className="text-faint min-h-0 flex-1 px-4 py-4 text-xs leading-relaxed">
         用一句话说明要怎么改，例如「水平翻转」或「去背景再调亮一点」。多步计划会先列出再执行。
@@ -44,12 +50,53 @@ export default function AgentConversation({ sessionId }: { sessionId: string }) 
       {turns.map((turn) => (
         <TurnBlock key={turn.id} turn={turn} sessionId={sessionId} />
       ))}
+      {pendingText && <PendingTurn key={pendingText} text={pendingText} />}
       <div ref={end} />
     </div>
   )
 }
 
+/**
+ * 已发出、还在等规划返回的一轮：先把原话显示出来，
+ * 再给一个带计时的思考行，避免输入框清空后窗口一片空白。
+ */
+function PendingTurn({ text }: { text: string }) {
+  const [seconds, setSeconds] = useState(0)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return (
+    <div className="animate-pop space-y-2">
+      <p className="bg-soft text-ink ml-6 rounded-[12px] px-3 py-2 text-xs leading-relaxed">
+        {text}
+      </p>
+      <div
+        role="status"
+        aria-live="polite"
+        className="text-muted mr-6 flex items-center gap-2 text-xs leading-relaxed"
+      >
+        <span
+          aria-hidden
+          className="border-line-strong mt-0.5 size-3 shrink-0 animate-spin rounded-full border-2 border-t-ink sm:mt-1"
+        />
+        <span className="min-w-0 flex-1 text-[13px]">
+          {seconds < 8 ? '正在理解需求，规划步骤…' : '模型较慢，仍在规划…'}
+        </span>
+        <span className="text-faint shrink-0 text-[13px] tabular-nums">{seconds}s</span>
+      </div>
+    </div>
+  )
+}
+
 function TurnBlock({ turn, sessionId }: { turn: Turn; sessionId: string }) {
+  const running = turn.status === 'running'
+  const currentIndex = turn.steps.findIndex(
+    (step) => step.status === 'running' || step.status === 'queued',
+  )
+
   return (
     <div className="space-y-2">
       <p className="bg-soft text-ink ml-6 rounded-[12px] px-3 py-2 text-xs leading-relaxed">
@@ -62,12 +109,39 @@ function TurnBlock({ turn, sessionId }: { turn: Turn; sessionId: string }) {
         <p className="text-ink mr-6 text-xs leading-relaxed">{turn.reply}</p>
       )}
 
+      {running && turn.steps.length > 0 && (
+        <RunningLine current={currentIndex} total={turn.steps.length} />
+      )}
+
       {turn.steps.map((step, index) => (
         <StepCard key={step.id} index={index + 1} step={step} sessionId={sessionId} />
       ))}
 
       <PlanActions turn={turn} sessionId={sessionId} />
     </div>
+  )
+}
+
+/**
+ * 执行状态行。只在 running 时挂载，计时自然从「开始执行」算起，
+ * 不会把等待确认的时间也算进去。
+ */
+function RunningLine({ current, total }: { current: number; total: number }) {
+  const [startedAt] = useState(() => Date.now())
+  const [now, setNow] = useState(startedAt)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const seconds = Math.floor((now - startedAt) / 1000)
+  const label = current >= 0 ? `执行中 ${current + 1}/${total}` : '正在收尾'
+
+  return (
+    <p className="text-faint mr-6 text-[13px] leading-relaxed tabular-nums">
+      {label} · {seconds}s
+    </p>
   )
 }
 
@@ -147,10 +221,17 @@ function StepCard({
   }, [status, sessionId, queryClient])
 
   return (
-    <div className="border-line mr-6 rounded-[12px] border px-3 py-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-ink text-xs font-medium">
-          {index}. {step.label}
+    <div
+      className={`border-line mr-6 rounded-[12px] border px-3 py-2 ${
+        current === 'succeeded' ? 'opacity-80' : ''
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-ink flex min-w-0 items-center gap-1.5 text-xs font-medium">
+          <StepMark status={current} />
+          <span className="truncate">
+            {index}. {step.label}
+          </span>
           {step.needs_approval && current === 'waiting' && (
             <span className="bg-soft text-ink ml-1.5 rounded-chip px-1 py-0.5 text-[13px]">
               需确认
@@ -171,5 +252,40 @@ function StepCard({
 
       {error && <p className="text-danger mt-1.5 text-[13px] leading-relaxed">{error}</p>}
     </div>
+  )
+}
+
+/** 步骤前的状态点：与右侧文字状态互为冗余，不靠颜色单独表达。 */
+function StepMark({ status }: { status: StepStatus }) {
+  if (status === 'running') {
+    return (
+      <span
+        aria-hidden
+        className="border-line-strong size-3.5 shrink-0 animate-spin rounded-full border-2 border-t-ink"
+      />
+    )
+  }
+
+  const path =
+    status === 'succeeded'
+      ? 'm5 12.5 4.5 4.5L19 7'
+      : status === 'failed'
+        ? 'm6 6 12 12M18 6 6 18'
+        : status === 'canceled'
+          ? 'M6 12h12'
+          : status === 'queued' || status === 'waiting'
+            ? 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z'
+            : 'M12 6v6'
+
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="text-faint size-3.5 shrink-0" aria-hidden>
+      <path
+        d={path}
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }

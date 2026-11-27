@@ -57,20 +57,44 @@ export default function SessionSidebar({
 function Conversation({ sessionId }: { sessionId: string }) {
   const send = useSendMessage(sessionId)
   const { data: turns = [] } = useTurns(sessionId)
-  const planActive = turns.some((turn) => turn.status === 'queued' || turn.status === 'running')
+  const waitingApproval = turns.some((turn) => turn.status === 'queued')
+  const planRunning = turns.some((turn) => turn.status === 'running')
+  const planActive = waitingApproval || planRunning
+
+  // 规划要等模型返回，先把这句话乐观地显示出来，否则几秒内窗口像卡住。
+  // 服务端 turn 落库后 turns 会多一条，派生值自然收起，不需要额外清状态。
+  const [pending, setPending] = useState<{ text: string; baseCount: number } | null>(null)
+  const pendingText =
+    pending && turns.length === pending.baseCount && !send.isError ? pending.text : null
+
+  const start = (text: string) => {
+    setPending({ text, baseCount: turns.length })
+    send.mutate(text)
+  }
 
   return (
     <>
-      <AgentConversation sessionId={sessionId} />
+      <AgentConversation sessionId={sessionId} pendingText={pendingText} />
       <MessageComposer
         pending={send.isPending || planActive}
+        pendingLabel={
+          send.isPending || pendingText
+            ? '思考中…'
+            : waitingApproval
+              ? '等待确认'
+              : planRunning
+                ? '执行中…'
+                : '发送'
+        }
         error={send.isError ? errorMessage(send.error) : null}
         placeholder={
-          planActive
-            ? '当前计划进行中，确认、取消或等它结束后再发'
-            : '说明要怎么改，例如：去背景再水平翻转。回车发送'
+          waitingApproval
+            ? '计划待确认：确认、取消后再发新指令'
+            : planRunning
+              ? '正在执行当前计划，可取消或等它结束后再发'
+              : '说明要怎么改，例如：去背景再水平翻转。回车发送'
         }
-        onSend={(text) => send.mutate(text)}
+        onSend={start}
       />
     </>
   )

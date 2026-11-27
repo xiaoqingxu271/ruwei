@@ -120,6 +120,7 @@ class AgentConversationTest {
                         .cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("succeeded"))
+                .andExpect(jsonPath("$.reply").value(containsString("已完成 2 步")))
                 .andExpect(jsonPath("$.steps[0].status").value("succeeded"))
                 .andExpect(jsonPath("$.steps[1].status").value("succeeded"));
 
@@ -373,6 +374,7 @@ class AgentConversationTest {
                         .cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("canceled"))
+                .andExpect(jsonPath("$.reply").value("已取消，剩余步骤未执行。"))
                 .andExpect(jsonPath("$.steps[0].status").value("canceled"))
                 .andExpect(jsonPath("$.steps[1].status").value("canceled"));
 

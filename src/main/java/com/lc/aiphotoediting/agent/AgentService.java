@@ -151,6 +151,7 @@ public class AgentService {
         AgentPlan.cancelRemaining(plan);
         turn.setPlan(plan);
         turn.setStatus(RunStatus.canceled);
+        turn.setReply("已取消，剩余步骤未执行。");
         return save(turn);
     }
 
@@ -229,6 +230,7 @@ public class AgentService {
                 step.put("status", AgentPlan.FAILED);
                 turn.setPlan(plan);
                 turn.setStatus(RunStatus.failed);
+                turn.setReply("执行中断，请查看下方未完成的步骤。");
                 turn.setError(run.getError() == null || run.getError().isBlank()
                         ? "步骤未完成"
                         : run.getError());
@@ -310,11 +312,22 @@ public class AgentService {
         if (failure != null) {
             turn.setStatus(RunStatus.failed);
             turn.setError(failure);
+            turn.setReply("执行中断，请查看下方未完成的步骤。");
         } else {
             turn.setStatus(AgentPlan.settle(plan));
             turn.setError(null);
+            turn.setReply(completedReply(plan));
         }
         return save(turn);
+    }
+
+    /** 完成后把「确认后开始」换成真正做过的事，刷新页面也能看懂这一轮发生了什么。 */
+    private String completedReply(List<Map<String, Object>> plan) {
+        List<String> labels = plan.stream()
+                .filter(step -> AgentPlan.SUCCEEDED.equals(AgentPlan.status(step)))
+                .map(step -> registry.labelOf(String.valueOf(step.get("tool")), params(step)))
+                .toList();
+        return "已完成 " + labels.size() + " 步（" + String.join("、", labels) + "），结果已更新。";
     }
 
     /**
