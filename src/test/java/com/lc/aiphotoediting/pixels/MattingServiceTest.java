@@ -18,7 +18,7 @@ class MattingServiceTest {
     void cornerProviderFallsBackToLocalMatting() throws Exception {
         byte[] source = encode(sample());
         MattingService service = new MattingService(
-                new MattingProperties("corner", "models/u2netp.onnx", 0));
+                new MattingProperties("corner", "models/u2netp.onnx", "", 0));
 
         assertThat(service.removeBackground(source))
                 .isEqualTo(ImagePixels.removeBackground(source));
@@ -28,7 +28,7 @@ class MattingServiceTest {
     void missingModelFallsBackWithoutFailing() throws Exception {
         byte[] source = encode(sample());
         MattingService service = new MattingService(
-                new MattingProperties("auto", "models/not-found.onnx", 0));
+                new MattingProperties("auto", "models/not-found.onnx", "", 0));
 
         byte[] output = service.removeBackground(source);
 

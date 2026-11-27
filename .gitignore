@@ -39,3 +39,6 @@ build/
 
 ### 本机密钥，禁止提交 ###
 local.properties
+
+### 本地大模型，按 models/README.md 自行下载 ###
+models/u2net.onnx

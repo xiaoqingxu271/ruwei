@@ -8,10 +8,11 @@ import org.springframework.stereotype.Service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
- * 抠图入口：优先用 U2Net ONNX 模型，模型缺失或推理失败时退回
- * {@link ImagePixels#removeBackground}（边缘连通 + 四角兜底）。
+ * 抠图入口：优先用 U2Net ONNX 模型（完整版 → 随仓库的轻量版），
+ * 模型缺失或推理失败时退回 {@link ImagePixels#removeBackground}（边缘连通 + 四角兜底）。
  * 模型只在首次使用时加载，避免拖慢启动。
  */
 @Service
@@ -53,20 +54,37 @@ public class MattingService {
                 return model;
             }
             resolved = true;
-            Path path = Path.of(properties.modelPath());
-            if (!Files.isRegularFile(path)) {
-                log.info("未找到 U2Net 模型 {}，使用本地边缘连通抠图", path.toAbsolutePath());
-                return null;
+            for (Path path : candidates()) {
+                if (!Files.isRegularFile(path)) {
+                    log.info("未找到 U2Net 模型 {}", path.toAbsolutePath());
+                    continue;
+                }
+                try {
+                    model = U2NetMatte.load(path, properties.threads());
+                    log.info("U2Net 抠图已启用：{}", path.toAbsolutePath());
+                    return model;
+                } catch (Exception | LinkageError exception) {
+                    log.warn("U2Net 模型加载失败：{}", path.toAbsolutePath(), exception);
+                    model = null;
+                }
             }
-            try {
-                model = U2NetMatte.load(path, properties.threads());
-                log.info("U2Net 抠图已启用：{}", path.toAbsolutePath());
-            } catch (Exception | LinkageError exception) {
-                log.warn("U2Net 模型加载失败，使用本地边缘连通抠图", exception);
-                model = null;
-            }
-            return model;
+            log.info("没有可用的 U2Net 模型，使用本地边缘连通抠图");
+            return null;
         }
+    }
+
+    /** 配置的模型优先，其次是 fallback（默认随仓库的轻量版）；两者相同时只试一次。 */
+    private List<Path> candidates() {
+        Path configured = Path.of(properties.modelPath());
+        if (properties.fallbackModelPath().isBlank()) {
+            return List.of(configured);
+        }
+        Path fallback = Path.of(properties.fallbackModelPath());
+        if (configured.toAbsolutePath().normalize()
+                .equals(fallback.toAbsolutePath().normalize())) {
+            return List.of(configured);
+        }
+        return List.of(configured, fallback);
     }
 
     @PreDestroy

@@ -67,7 +67,9 @@ class U2NetMatteTest {
 
     @Test
     void runsRealModelWhenAvailable() throws Exception {
-        Path model = Path.of("models/u2netp.onnx");
+        // 本机有完整版就跑完整版，否则用随仓库的轻量版
+        Path full = Path.of("models/u2net.onnx");
+        Path model = Files.isRegularFile(full) ? full : Path.of("models/u2netp.onnx");
         Assumptions.assumeTrue(Files.isRegularFile(model), "未找到 U2Net 模型，跳过推理测试");
 
         BufferedImage source = new BufferedImage(200, 200, BufferedImage.TYPE_INT_RGB);

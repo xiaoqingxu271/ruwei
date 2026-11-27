@@ -68,10 +68,11 @@ app:
       api-key: ${AGNES_API_KEY:}
       model: ${AGNES_MODEL:agnes-image-2.5-flash}
       size: ${AGNES_SIZE:2K}
-  # auto：模型文件存在就用 U2Net；corner：强制本地边缘连通抠图
+  # auto：优先完整版 u2net.onnx，缺失时退回随仓库的 u2netp.onnx；corner：强制本地边缘连通抠图
   matting:
     provider: ${MATTING_PROVIDER:auto}
-    model-path: ${U2NET_MODEL:models/u2netp.onnx}
+    model-path: ${U2NET_MODEL:models/u2net.onnx}
+    fallback-model-path: ${U2NET_FALLBACK_MODEL:models/u2netp.onnx}
     threads: ${MATTING_THREADS:0}
   queue:
     enabled: ${QUEUE_WORKER_ENABLED:true}

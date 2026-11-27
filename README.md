@@ -135,11 +135,14 @@ app.image.agnes.api-key=你的 Key
 ## 抠图模型（U2Net / ONNX）
 
 - 入口：`pixels/MattingService`，`remove_background` 与 `split_layers` 共用同一套抠图
-- 选择方式：`app.matting.provider`（`MATTING_PROVIDER`），默认 `auto`：模型文件存在就用 U2Net，否则降级为本地边缘连通抠图；`corner` 可强制走降级路径
-- 模型：`models/u2netp.onnx`（U2Net 轻量版，4.4 MB，Apache-2.0，随仓库提供），输入 320×320，输出单通道显著图；换成完整版 `u2net.onnx` 只需改 `app.matting.model-path`（`U2NET_MODEL`），推理代码不变
+- 选择方式：`app.matting.provider`（`MATTING_PROVIDER`），默认 `auto`，按顺序尝试完整版模型 → 轻量版模型 → 本地边缘连通抠图；`corner` 可强制走最后一步
+- 模型：
+  - `models/u2net.onnx`：完整版（176 MB，精度更高），体积超 Git 托管限制，**不入库**，按 `models/README.md` 自行下载；`auto` 检测到就优先使用
+  - `models/u2netp.onnx`：轻量版（4.4 MB，Apache-2.0），随仓库提供，作为全新克隆的默认兜底
+  - 路径分别由 `app.matting.model-path`（`U2NET_MODEL`）与 `app.matting.fallback-model-path`（`U2NET_FALLBACK_MODEL`）配置
 - 推理：ONNX Runtime **1.20.0**（已锁定）。实测 1.31.x 在 Windows + JDK 21 上创建环境即崩溃，升级前先跑 `U2NetMatteTest` 的真实推理用例
-- 显著性图与原图 alpha 相乘，保留原有透明区域；模型缺失、加载失败或推理异常时自动回退本地抠图，工具不会因此失败
-- 测试 profile 强制 `provider: corner`；`U2NetMatteTest` 在模型文件存在时跑一次真实推理，不存在则跳过
+- 显著性图与原图 alpha 相乘，保留原有透明区域；模型缺失、加载失败或推理异常时自动尝试下一个候选，最终回退本地抠图，工具不会因此失败
+- 测试 profile 强制 `provider: corner`；`U2NetMatteTest` 在本机有完整版时用完整版、否则用轻量版跑一次真实推理，模型都不存在则跳过
 - 模型来源、许可证与哈希见 `models/README.md`
 
 ## 画幅比例
@@ -255,7 +258,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 
 - 默认 profile：`dev`，数据源在 `application-dev.yaml`
 - 测试 profile：`test`，数据源在 `src/test/resources/application-test.yaml`
-- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`MATTING_PROVIDER`、`U2NET_MODEL`、`MATTING_THREADS`
+- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`
 
 ## 当前范围
 

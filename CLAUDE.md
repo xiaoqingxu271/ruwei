@@ -47,8 +47,8 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 ### 抠图（U2Net / ONNX）
 
 - 业务代码只依赖 `pixels/MattingService`；`remove_background` 与 `split_layers` 共用。
-- `app.matting.provider`：`auto`（默认，模型存在就用 U2Net）或 `corner`（强制本地边缘连通抠图）。模型缺失、加载或推理失败都必须降级，不能让工具失败。
-- 模型 `models/u2netp.onnx`（4.4 MB，Apache-2.0）随仓库提供；换完整版只改 `app.matting.model-path`。
+- `app.matting.provider`：`auto`（默认，按 model-path → fallback-model-path → 本地边缘连通依次尝试）或 `corner`（强制本地抠图）。模型缺失、加载或推理失败都必须降级，不能让工具失败。
+- 完整版 `models/u2net.onnx`（176 MB）已 gitignore，按 `models/README.md` 下载，`auto` 检测到就优先使用；轻量版 `models/u2netp.onnx`（4.4 MB，Apache-2.0）随仓库提供作兜底。两个路径分别由 `U2NET_MODEL` / `U2NET_FALLBACK_MODEL` 覆盖。
 - ONNX Runtime 固定 **1.20.0**：1.31.x 在 Windows + JDK 21 上创建环境即崩溃。升级前先跑 `U2NetMatteTest` 的真实推理用例。
 - 测试 profile 强制 `app.matting.provider: corner`，测试不得依赖模型文件；真实推理用例用 `Assumptions` 在模型缺失时跳过。
 

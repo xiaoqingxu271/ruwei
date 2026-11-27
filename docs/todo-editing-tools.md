@@ -110,7 +110,8 @@ ToolInvoke = {run: Run, session: SessionDetail}
 
 - [x] 引入 ONNX Runtime 1.20.0（1.31.x 在 Windows + JDK 21 上创建环境即崩溃）
 - [x] `models/u2netp.onnx`（4.4 MB，Apache-2.0）与来源/哈希说明
-- [x] `MattingProperties`：`provider` / `model-path` / `threads`
+- [x] 完整版 `models/u2net.onnx`（176 MB）不入库，`auto` 优先使用，缺失时退回轻量版
+- [x] `MattingProperties`：`provider` / `model-path` / `fallback-model-path` / `threads`
 - [x] `U2NetMatte`：320×320 预处理、单通道显著图、双线性放大、与原 alpha 相乘
 - [x] `MattingService`：`auto` 懒加载、`corner` 强制降级、模型缺失/加载/推理失败自动回退
 - [x] `remove_background` 与 `split_layers` 改用 `MattingService`
