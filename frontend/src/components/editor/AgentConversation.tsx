@@ -288,37 +288,61 @@ function StepCard({
   )
 }
 
-/** 步骤前的状态点：与右侧文字状态互为冗余，不靠颜色单独表达。 */
+/**
+ * 步骤前的状态标记：统一为描边圆环，中心符号区分状态，
+ * 与右侧文字互为冗余，不靠颜色单独表达。
+ */
 function StepMark({ status }: { status: StepStatus }) {
   if (status === 'running') {
     return (
       <span
         aria-hidden
-        className="border-line-strong size-3.5 shrink-0 animate-spin rounded-full border-2 border-t-ink"
+        className="border-line-strong size-4 shrink-0 animate-spin rounded-full border-2 border-t-ink"
       />
     )
   }
 
-  const path =
-    status === 'succeeded'
-      ? 'm5 12.5 4.5 4.5L19 7'
-      : status === 'failed'
-        ? 'm6 6 12 12M18 6 6 18'
-        : status === 'canceled'
-          ? 'M6 12h12'
-          : status === 'queued' || status === 'waiting'
-            ? 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z'
-            : 'M12 6v6'
+  const tone =
+    status === 'failed'
+      ? 'text-danger'
+      : status === 'succeeded'
+        ? 'text-ink'
+        : status === 'waiting' || status === 'queued'
+          ? 'text-muted'
+          : 'text-faint'
 
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="text-faint size-3.5 shrink-0" aria-hidden>
-      <path
-        d={path}
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg viewBox="0 0 24 24" fill="none" className={`size-4 shrink-0 ${tone}`} aria-hidden>
+      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" opacity="0.8" />
+      {status === 'succeeded' && (
+        <path
+          d="m8.2 12.3 2.5 2.5 5.1-5.6"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+      {status === 'failed' && (
+        <path
+          d="m9 9 6 6M15 9l-6 6"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        />
+      )}
+      {status === 'canceled' && (
+        <path d="M8.5 12h7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      )}
+      {(status === 'waiting' || status === 'queued') && (
+        <circle
+          cx="12"
+          cy="12"
+          r="2.6"
+          fill="currentColor"
+          className={status === 'queued' ? 'animate-pulse' : ''}
+        />
+      )}
     </svg>
   )
 }
