@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import BrandMark from '@/components/BrandMark'
@@ -33,9 +34,21 @@ export default function WorkbenchLayout() {
   const { pathname } = useLocation()
   const { user } = useCurrentUser()
   const { logout } = useAuthActions()
+  const [menuOpen, setMenuOpen] = useState(false)
 
-  const signOut = () =>
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+
+  const signOut = () => {
+    setMenuOpen(false)
     logout.mutate(undefined, { onSuccess: () => navigate('/', { replace: true }) })
+  }
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -91,11 +104,39 @@ export default function WorkbenchLayout() {
           })}
         </ul>
 
-        <div className="border-line/70 mt-3 flex w-full flex-col items-center border-t px-2 pt-4">
+        <div className="border-line/70 relative mt-3 flex w-full flex-col items-center border-t px-2 pt-4">
+          {menuOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="关闭用户菜单"
+                tabIndex={-1}
+                onClick={() => setMenuOpen(false)}
+                className="fixed inset-0 z-40 cursor-default"
+              />
+              <div
+                role="menu"
+                aria-label="用户菜单"
+                className="border-line bg-paper shadow-panel absolute bottom-2 left-full z-50 ml-2 w-52 rounded-[12px] border p-1.5 text-left"
+              >
+                <p className="text-faint truncate px-2.5 py-2 text-xs">{user?.username}</p>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={signOut}
+                  className="text-ink hover:bg-soft flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-[13px] transition-colors"
+                >
+                  退出登录
+                </button>
+              </div>
+            </>
+          )}
           <button
             type="button"
-            onClick={signOut}
-            title={user ? `${user.username} · 退出登录` : '退出登录'}
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            title={user ? `${user.username} · 账号` : '账号'}
             className="group flex w-full items-center justify-center rounded-[14px] p-1.5 transition-colors hover:bg-soft"
           >
             <span className="relative">
