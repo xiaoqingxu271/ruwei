@@ -35,7 +35,21 @@ export function useSelection(sessionId: string, revision: number) {
     dropStaleSelection(revision)
     history.current.reset()
     touch()
-  }, [revision, dropStaleSelection])
+
+    // 刷新或切换会话时，把服务端按当前 revision 保存的选区恢复回来
+    let cancelled = false
+    void sessionsApi
+      .getSelection(sessionId)
+      .then((body) => {
+        if (cancelled || !body || body.revision !== revision) return
+        setSelection(toCanvas(body))
+        touch()
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [sessionId, revision, dropStaleSelection, setSelection])
 
   const selectMode = useEditorUi((state) => state.selectMode)
 
