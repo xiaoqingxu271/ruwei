@@ -69,7 +69,7 @@ export default function CandidatesPage() {
         </button>
       </header>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
+      <div className="mx-auto grid w-full max-w-[1180px] grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
         {candidates.map((asset, index) => (
           <Candidate
             key={asset.id}
@@ -113,6 +113,8 @@ function Candidate({
   selected: boolean
   onSelect: () => void
 }) {
+  // 画框跟随图片比例，竖版候选也能占满画框，不再被固定横向框裁成信箱
+  const ratio = Math.min(1.9, Math.max(0.7, asset.width / Math.max(1, asset.height)))
   return (
     <button
       type="button"
@@ -124,7 +126,10 @@ function Candidate({
           : 'border-white/10 shadow-[0_16px_45px_-30px_rgb(0_0_0/0.9)] hover:-translate-y-0.5 hover:border-white/25'
       }`}
     >
-      <span className="relative block aspect-[4/3] overflow-hidden bg-canvas sm:aspect-[16/10] lg:aspect-auto lg:h-[clamp(240px,30vh,390px)]">
+      <span
+        className="relative block overflow-hidden bg-canvas"
+        style={{ aspectRatio: String(ratio) }}
+      >
         <img
           src={asset.url}
           alt=""
