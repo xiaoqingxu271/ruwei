@@ -34,6 +34,7 @@ export default function Button({
       onClick={onClick}
       disabled={disabled}
       title={title}
+      aria-label={variant === 'icon' && title ? title : undefined}
       aria-pressed={active}
       aria-busy={running || undefined}
       className={[buttonClass({ variant, size, active: active || running, block }), className]

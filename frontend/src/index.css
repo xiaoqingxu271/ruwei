@@ -15,7 +15,7 @@
      交互色只用一层很浅的灰白，避免蓝紫渐变带来的「AI 味」 */
   --color-ink: #f0f1f2;
   --color-muted: #a4a8ad;
-  --color-faint: #71767c;
+  --color-faint: #8b9096;
   --color-line: rgb(255 255 255 / 0.09);
   --color-line-strong: rgb(255 255 255 / 0.18);
   --color-paper: #16181a;
@@ -123,6 +123,12 @@
 
   body {
     @apply bg-canvas text-ink font-sans antialiased;
+  }
+
+  /* 浏览器默认不给 button 手型光标，全站点击控件统一补上 */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
   }
 
   ::selection {

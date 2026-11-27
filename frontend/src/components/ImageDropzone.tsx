@@ -44,7 +44,11 @@ export default function ImageDropzone({ onFile, disabled, hint, multiple, compac
         }}
         className={`group border-line-strong/70 hover:border-line-strong flex w-full rounded-[18px] border border-dashed bg-white/[0.02] transition-colors disabled:opacity-50 ${
           dragging ? 'border-white/45 bg-white/[0.06]' : ''
-        } ${compact ? 'flex-col items-center gap-2 px-4 py-6 text-center' : 'items-center gap-4 px-8 py-9'}`}
+        } ${
+          compact
+            ? 'flex-col items-center gap-2 px-4 py-6 text-center'
+            : 'flex-col items-center gap-3 px-5 py-8 text-center sm:flex-row sm:gap-4 sm:px-8 sm:py-9 sm:text-left'
+        }`}
       >
         <span
           className={`bg-soft text-muted group-hover:text-ink grid shrink-0 place-items-center rounded-full transition-colors ${
@@ -68,11 +72,11 @@ export default function ImageDropzone({ onFile, disabled, hint, multiple, compac
           </svg>
         </span>
 
-        <span className={`min-w-0 ${compact ? '' : 'flex-1 text-left'}`}>
+        <span className={`min-w-0 ${compact ? '' : 'sm:flex-1 sm:text-left'}`}>
           <span className="text-ink block text-[15px] font-medium">
             {disabled ? '上传中…' : multiple ? '拖入多张图片，或点击选择' : '拖入图片，或点击选择'}
           </span>
-          <span className="text-faint mt-0.5 block text-[13px]">
+          <span className="text-faint mt-0.5 block text-[13px] text-balance">
             {hint ?? 'JPG / PNG / WebP，单张不超过 20 MB'}
           </span>
         </span>

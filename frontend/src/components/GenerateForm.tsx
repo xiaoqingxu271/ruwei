@@ -137,9 +137,9 @@ function Segmented<T extends string | number>({
   onChange: (value: T) => void
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-muted shrink-0 text-sm">{label}</span>
-      <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 items-start gap-2 sm:items-center" role="group" aria-label={label}>
+      <span className="text-muted shrink-0 pt-1 text-sm sm:pt-0">{label}</span>
+      <div className="flex flex-wrap items-center gap-1.5">
         {options.map((option) => (
           <button
             key={option.value}

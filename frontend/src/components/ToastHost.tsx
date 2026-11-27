@@ -7,7 +7,11 @@ export default function ToastHost() {
   if (items.length === 0) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex flex-col items-center gap-2">
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex flex-col items-center gap-2"
+    >
       {items.map((item) => (
         <div
           key={item.id}
@@ -15,8 +19,8 @@ export default function ToastHost() {
             item.action ? 'py-1 pr-1 pl-3.5' : 'px-3.5 py-1.5'
           } ${item.leaving ? 'animate-fade-out' : 'animate-pop'} ${
             item.tone === 'danger'
-              ? 'bg-danger text-white'
-              : 'border border-white/10 bg-[#101828] text-ink'
+              ? 'border-danger/45 bg-[#1d1414] text-danger border'
+              : 'border border-white/10 bg-[#1b1e21] text-ink'
           }`}
         >
           <button type="button" onClick={() => dismiss(item.id)} className="text-left">

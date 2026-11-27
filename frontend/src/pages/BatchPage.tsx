@@ -271,7 +271,7 @@ function Watch({ runId }: { runId: string }) {
           <h1 className="text-ink text-[32px] leading-tight font-semibold tracking-tight min-[1600px]:text-[38px]">
             批量进度
           </h1>
-          <p className="text-muted mt-2 text-sm">
+          <p className="text-muted mt-2 text-sm" role="status" aria-live="polite">
             {done ? (failed ? `已完成，${failed} 张失败` : '全部完成') : live.stage || '处理中'}
             <span className="text-ink ml-2 tabular-nums">{percent}%</span>
           </p>
@@ -281,7 +281,8 @@ function Watch({ runId }: { runId: string }) {
             to="/batch"
             className="border-line text-muted hover:border-line-strong hover:text-ink flex items-center gap-2 rounded-[11px] border px-4 py-2.5 text-[13px] font-medium transition-colors"
           >
-            ＋ 新任务
+            <Glyph d="M12 5v14M5 12h14" className="size-4" />
+            新任务
           </Link>
           <button
             type="button"
@@ -289,7 +290,8 @@ function Watch({ runId }: { runId: string }) {
             onClick={download}
             className="bg-primary flex items-center gap-2 rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-[#0d0f11] transition-colors hover:bg-white disabled:opacity-40"
           >
-            ↓ {pack.isPending ? '打包中…' : '打包下载'}
+            <Glyph d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" className="size-4" />
+            {pack.isPending ? '打包中…' : '打包下载'}
           </button>
         </div>
       </header>
@@ -302,10 +304,30 @@ function Watch({ runId }: { runId: string }) {
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat icon="▤" label="总任务" value={data?.items.length ?? 0} tone="text-ink" />
-        <Stat icon="◌" label="处理中" value={running} tone="text-ink" />
-        <Stat icon="✓" label="已完成" value={succeeded} tone="text-success" />
-        <Stat icon="◔" label="等待中" value={waiting} tone="text-muted" />
+        <Stat
+          icon={<Glyph d="M4 6h16M4 12h16M4 18h10" className="size-5" />}
+          label="总任务"
+          value={data?.items.length ?? 0}
+          tone="text-ink"
+        />
+        <Stat
+          icon={<Glyph d="M12 3a9 9 0 1 1-9 9" className="size-5" />}
+          label="处理中"
+          value={running}
+          tone="text-ink"
+        />
+        <Stat
+          icon={<Glyph d="m5 12.5 4.5 4.5L19 7" className="size-5" />}
+          label="已完成"
+          value={succeeded}
+          tone="text-success"
+        />
+        <Stat
+          icon={<Glyph d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4.5l3 1.8" className="size-5" />}
+          label="等待中"
+          value={waiting}
+          tone="text-muted"
+        />
       </div>
 
       {live.error && <p className="text-danger mb-3 text-sm">{live.error}</p>}
@@ -380,9 +402,17 @@ function StatusBadge({ status }: { status: string }) {
     queued: { label: '等待中', className: 'text-muted' },
   }
   const state = map[status] ?? { label: '等待中', className: 'text-muted' }
+  const icon =
+    status === 'succeeded'
+      ? 'm5 12.5 4.5 4.5L19 7'
+      : status === 'failed'
+        ? 'm6 6 12 12M18 6 6 18'
+        : status === 'running'
+          ? 'M12 3a9 9 0 1 1-9 9'
+          : 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z'
   return (
     <span className={`flex items-center gap-1 text-[13px] ${state.className}`}>
-      <span aria-hidden>{status === 'succeeded' ? '✓' : status === 'running' ? '◌' : '○'}</span>
+      <Glyph d={icon} className="size-3.5" />
       {state.label}
     </span>
   )
@@ -394,14 +424,14 @@ function Stat({
   value,
   tone,
 }: {
-  icon: string
+  icon: React.ReactNode
   label: string
   value: number
   tone: string
 }) {
   return (
     <div className="glass flex items-center gap-3 rounded-[14px] px-4 py-3">
-      <span className={`text-lg ${tone}`} aria-hidden>
+      <span className={`${tone} shrink-0`} aria-hidden>
         {icon}
       </span>
       <div>
@@ -695,6 +725,21 @@ function FormatChip({
       </span>
       {label}
     </button>
+  )
+}
+
+/** 统一用线性 SVG 表达状态与动作，避免混用 ▤ ◌ ✓ 这类字形。 */
+function Glyph({ d, className = 'size-4' }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d={d}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }
 

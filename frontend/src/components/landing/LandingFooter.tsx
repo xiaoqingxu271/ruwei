@@ -8,7 +8,7 @@ export default function LandingFooter() {
           <span className="text-muted font-medium">AI 修图智能体</span>
         </BrandMark>
         <p>为电商运营与内容创作者打造的商品物料工作台</p>
-        <p className="tabular-nums">© 2026 Pro</p>
+        <p className="tabular-nums">© 2026 AI 修图智能体</p>
       </div>
     </footer>
   )

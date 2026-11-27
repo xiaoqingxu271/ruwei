@@ -35,6 +35,8 @@ export default function DeliverySteps() {
             <img
               src="/showcase/perfume.jpg"
               alt="香水商品场景氛围图"
+              loading="lazy"
+              decoding="async"
               className="absolute inset-0 size-full object-cover"
             />
             <div className="absolute inset-0 bg-linear-to-t from-black/85 via-transparent to-transparent" />

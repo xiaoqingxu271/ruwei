@@ -124,7 +124,11 @@ export default function AuthPage() {
             }
           />
 
-          {action.isError && <p className="text-danger text-sm">{errorMessage(action.error)}</p>}
+          {action.isError && (
+            <p role="alert" className="text-danger text-sm">
+              {errorMessage(action.error)}
+            </p>
+          )}
 
           <button
             type="submit"

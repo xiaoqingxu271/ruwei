@@ -395,7 +395,13 @@ function PackList({
       </div>
       {error && <p className="text-danger mb-2 text-xs">{error}</p>}
       {items.length === 0 ? (
-        <p className="text-faint text-sm">还没有素材。</p>
+        <p className="text-faint text-sm">
+          还没有可打包的素材，
+          <Link to={`/editor/${session.id}`} className="text-ink ml-1 underline">
+            回编辑器生成或上传图片
+          </Link>
+          。
+        </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4 min-[1500px]:grid-cols-5">
           {items.map((asset) => {
@@ -413,7 +419,7 @@ function PackList({
                   }`}
                 >
                   <div className="bg-canvas/60 relative aspect-square">
-                    <img src={asset.url} alt="" className="size-full object-contain" />
+                    <img src={asset.url} alt="" loading="lazy" className="size-full object-contain" />
                     <span
                       className={`absolute top-2 left-2 grid size-6 place-items-center rounded-full border-2 ${
                         active

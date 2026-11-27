@@ -39,6 +39,13 @@ export default function WorkbenchLayout() {
 
   return (
     <div className="flex h-screen overflow-hidden">
+      <a
+        href="#main-content"
+        className="focus:bg-primary sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-[10px] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0d0f11]"
+      >
+        跳到主要内容
+      </a>
+
       <nav
         className="border-line/70 relative z-30 flex w-16 shrink-0 flex-col items-center border-r bg-[#111315] py-5 min-[768px]:w-[76px]"
         aria-label="工作台"
@@ -58,7 +65,8 @@ export default function WorkbenchLayout() {
                 <NavLink
                   to={item.to}
                   title={item.label}
-                  className={`relative flex w-full items-center justify-center rounded-[14px] p-3 text-[13px] transition-colors duration-150 ${
+                  aria-label={item.label}
+                  className={`group relative flex w-full items-center justify-center rounded-[14px] p-3 text-[13px] transition-colors duration-150 ${
                     active
                       ? 'bg-soft text-ink'
                       : 'text-faint hover:bg-soft hover:text-ink'
@@ -71,6 +79,12 @@ export default function WorkbenchLayout() {
                     />
                   )}
                   <NavIcon path={item.icon} />
+                  <span
+                    aria-hidden
+                    className="border-line bg-paper text-ink shadow-control pointer-events-none absolute left-[calc(100%+10px)] z-40 hidden rounded-[8px] border px-2.5 py-1 text-[13px] whitespace-nowrap group-hover:block group-focus-visible:block"
+                  >
+                    {item.label}
+                  </span>
                 </NavLink>
               </li>
             )
@@ -97,7 +111,7 @@ export default function WorkbenchLayout() {
         </div>
       </nav>
 
-      <main className="bg-canvas min-w-0 flex-1 overflow-auto">
+      <main id="main-content" className="bg-canvas min-w-0 flex-1 overflow-auto">
         <Outlet />
       </main>
       <ToastHost />

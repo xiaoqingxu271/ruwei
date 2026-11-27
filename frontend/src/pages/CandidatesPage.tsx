@@ -84,7 +84,15 @@ export default function CandidatesPage() {
 
       <footer className="text-faint mt-6 flex items-center justify-between gap-4 text-[13px]">
         <Link to="/create" className="hover:text-ink flex items-center gap-2 transition-colors">
-          <span aria-hidden>▦</span> 回到创作页
+          <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+            <path
+              d="M4.5 4.5h6v6h-6v-6ZM13.5 4.5h6v6h-6v-6ZM4.5 13.5h6v6h-6v-6ZM13.5 13.5h6v6h-6v-6Z"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+          回到创作页
         </Link>
         <span className="tabular-nums">{candidates.length} 张候选图</span>
       </footer>
@@ -159,7 +167,9 @@ function Progress({ percent, stage }: { percent: number; stage: string }) {
   return (
     <Centered title="正在生成" hint={stage || '任务已提交，正在排队'}>
       <ProgressBar value={percent} className="mt-6 h-1 w-64 rounded-full" />
-      <p className="text-faint mt-2 text-xs tabular-nums">{percent}%</p>
+      <p className="text-faint mt-2 text-xs tabular-nums" role="status" aria-live="polite">
+        {percent}%
+      </p>
     </Centered>
   )
 }
