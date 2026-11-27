@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { agentApi } from '@/api/agent'
+import { agentApi, type Turn } from '@/api/agent'
 import { isTerminal } from '@/api/runs'
+import { errorMessage } from '@/hooks/useAuth'
 
 const turnsKey = (sessionId: string) => ['session', sessionId, 'messages']
 
@@ -42,12 +43,80 @@ export function useTurns(sessionId: string) {
   return query
 }
 
+export type PlanProgress = {
+  phase: string | null
+  thinking: string
+  labels: string[]
+}
+
+const INITIAL_PHASE = '正在理解需求，规划步骤…'
+// 思考过程只保留尾部，避免长推理把会话窗口撑满
+const MAX_THINKING = 2000
+
 export function useSendMessage(sessionId: string) {
+  const queryClient = useQueryClient()
   const refresh = useRefreshTurn(sessionId)
-  return useMutation({
-    mutationFn: (text: string) => agentApi.send(sessionId, text),
-    onSuccess: refresh,
-  })
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState<PlanProgress | null>(null)
+  const abort = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    return () => abort.current?.abort()
+  }, [])
+
+  const send = (text: string) => {
+    abort.current?.abort()
+    const controller = new AbortController()
+    abort.current = controller
+    setPending(true)
+    setError(null)
+    setProgress({ phase: INITIAL_PHASE, thinking: '', labels: [] })
+
+    void agentApi
+      .streamMessage(
+        sessionId,
+        text,
+        (event) => {
+          if (event.type === 'turn') {
+            queryClient.setQueryData<Turn[]>(turnsKey(sessionId), (current = []) => [
+              ...current.filter((turn) => turn.id !== event.turn.id),
+              event.turn,
+            ])
+            return
+          }
+          if (event.type === 'error') {
+            setError(event.message)
+            return
+          }
+          setProgress((current) => {
+            if (!current) return current
+            if (event.type === 'phase') return { ...current, phase: event.text }
+            if (event.type === 'thinking') {
+              return {
+                ...current,
+                thinking: (current.thinking + event.text).slice(-MAX_THINKING),
+              }
+            }
+            return { ...current, labels: [...current.labels, event.label] }
+          })
+        },
+        controller.signal,
+      )
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return
+        setError(errorMessage(reason))
+      })
+      .finally(() => {
+        if (abort.current !== controller) return
+        abort.current = null
+        setPending(false)
+        setProgress(null)
+        refresh()
+      })
+  }
+
+  return { send, pending, error, progress }
 }
 
 export function usePlanActions(sessionId: string) {

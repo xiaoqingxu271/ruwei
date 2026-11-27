@@ -12,11 +12,17 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * OpenAI 兼容的 Chat Completions 规划器（DashScope 兼容模式等）。
@@ -92,7 +98,76 @@ public class OpenAiPlanner implements Planner {
         }
     }
 
+    /**
+     * 流式规划：边读模型逐字输出边回调监听器。若端点不支持流式，
+     * 退回一次普通请求，行为与旧版一致。
+     */
+    @Override
+    public PlanResult plan(String goal, String brief, PlanListener listener) {
+        PlanListener progress = PlanListener.orNone(listener);
+        try {
+            return stream(goal, brief, progress);
+        } catch (RuntimeException exception) {
+            log.warn("流式规划失败，回退到普通请求", exception);
+            progress.phase("模型未返回流式结果，正在等待完整计划…");
+            return plan(goal, brief);
+        }
+    }
+
+    private PlanResult stream(String goal, String brief, PlanListener listener) {
+        InputStream body;
+        try {
+            body = api.post()
+                    .uri("/chat/completions")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .body(requestBody(goal, brief, true))
+                    .retrieve()
+                    .body(InputStream.class);
+        } catch (RuntimeException exception) {
+            throw new PlannerUnavailableException("规划模型不可用，请稍后重试", exception);
+        }
+        if (body == null) {
+            throw new PlannerUnavailableException("规划模型返回了空响应");
+        }
+
+        listener.phase("模型正在思考…");
+        StreamAccumulator accumulator = new StreamAccumulator();
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(body, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.startsWith("data:")) {
+                    continue;
+                }
+                String payload = line.substring("data:".length()).strip();
+                if (payload.isEmpty()) {
+                    continue;
+                }
+                if ("[DONE]".equals(payload)) {
+                    break;
+                }
+                accumulator.accept(parseChunk(payload), listener);
+            }
+        } catch (IOException exception) {
+            throw new PlannerUnavailableException("规划模型连接中断，请稍后重试", exception);
+        }
+        return accumulator.result();
+    }
+
+    private JsonNode parseChunk(String payload) {
+        try {
+            return objectMapper.readTree(payload);
+        } catch (RuntimeException exception) {
+            throw new PlannerUnavailableException("规划模型返回了无法解析的流式数据", exception);
+        }
+    }
+
     Map<String, Object> requestBody(String goal, String brief) {
+        return requestBody(goal, brief, false);
+    }
+
+    Map<String, Object> requestBody(String goal, String brief, boolean stream) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("temperature", 0.0);
@@ -101,6 +176,9 @@ public class OpenAiPlanner implements Planner {
                 Map.of("role", "user", "content", goal)));
         body.put("tools", registry.all().stream().map(OpenAiPlanner::toolSchema).toList());
         body.put("tool_choice", "auto");
+        if (stream) {
+            body.put("stream", true);
+        }
         return body;
     }
 
@@ -130,6 +208,73 @@ public class OpenAiPlanner implements Planner {
             calls.add(new ToolCall(name, arguments(function.path("arguments").asText(""))));
         }
         return new PlanResult(reply, calls);
+    }
+
+    /**
+     * 把流式 delta 累积成完整计划：content/推理片段实时回调，
+     * tool_calls 的参数按 index 拼接，流结束后统一解析。
+     */
+    final class StreamAccumulator {
+
+        private final StringBuilder reply = new StringBuilder();
+        private final Map<Integer, CallBuilder> calls = new TreeMap<>();
+
+        void accept(JsonNode chunk, PlanListener listener) {
+            JsonNode choices = chunk.path("choices");
+            if (!choices.isArray() || choices.isEmpty()) {
+                return;
+            }
+            JsonNode delta = choices.get(0).path("delta");
+            if (!delta.isObject()) {
+                return;
+            }
+
+            appendThinking(delta.path("reasoning_content").asText(""), listener);
+            appendThinking(delta.path("reasoning").asText(""), listener);
+            String content = delta.path("content").asText("");
+            if (!content.isEmpty()) {
+                reply.append(content);
+                listener.thinking(content);
+            }
+
+            for (JsonNode item : delta.path("tool_calls")) {
+                int index = item.path("index").asInt(0);
+                CallBuilder call = calls.computeIfAbsent(index, key -> new CallBuilder());
+                JsonNode function = item.path("function");
+                String name = function.path("name").asText("");
+                if (!name.isEmpty() && !name.equals(call.name)) {
+                    call.name = name;
+                    listener.step(name, registry.labelOf(name, Map.of()));
+                }
+                String arguments = function.path("arguments").asText("");
+                if (!arguments.isEmpty()) {
+                    call.arguments.append(arguments);
+                }
+            }
+        }
+
+        private void appendThinking(String text, PlanListener listener) {
+            if (!text.isEmpty()) {
+                listener.thinking(text);
+            }
+        }
+
+        PlanResult result() {
+            List<ToolCall> planned = new ArrayList<>();
+            for (CallBuilder call : calls.values()) {
+                if (call.name.isBlank()) {
+                    continue;
+                }
+                planned.add(new ToolCall(call.name, arguments(call.arguments.toString())));
+            }
+            return new PlanResult(reply.toString(), planned);
+        }
+    }
+
+    private static final class CallBuilder {
+
+        private String name = "";
+        private final StringBuilder arguments = new StringBuilder();
     }
 
     private Map<String, Object> arguments(String raw) {

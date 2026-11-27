@@ -25,10 +25,13 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -574,6 +577,44 @@ class AgentConversationTest {
     void requiresLogin() throws Exception {
         mvc.perform(get("/api/sessions/" + UUID.randomUUID() + "/messages"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void streamsPlanningProgressAndFinalTurn() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+
+        MvcResult result = mvc.perform(post("/api/sessions/" + sessionId + "/messages/stream")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"水平翻转\"}"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        result.getAsyncResult(10_000);
+
+        mvc.perform(asyncDispatch(result))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(content().string(containsString("event:phase")))
+                .andExpect(content().string(containsString("event:turn")))
+                .andExpect(content().string(containsString("\"status\":\"succeeded\"")))
+                .andExpect(content().string(containsString("水平翻转")));
+
+        mvc.perform(get("/api/sessions/" + sessionId + "/messages").cookie(session))
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].goal").value("水平翻转"))
+                .andExpect(jsonPath("$[0].steps[0].status").value("succeeded"));
+    }
+
+    @Test
+    void streamRejectsForeignSession() throws Exception {
+        Cookie session = register();
+
+        mvc.perform(post("/api/sessions/" + UUID.randomUUID() + "/messages/stream")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"水平翻转\"}"))
+                .andExpect(status().isNotFound());
     }
 
     private org.springframework.test.web.servlet.ResultActions send(

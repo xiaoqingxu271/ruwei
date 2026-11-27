@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -78,5 +79,57 @@ class OpenAiPlannerTest {
 
         assertThatThrownBy(() -> planner.parse(node))
                 .isInstanceOf(PlannerUnavailableException.class);
+    }
+
+    @Test
+    void accumulatesStreamingDeltasAcrossChunks() {
+        List<String> thinking = new ArrayList<>();
+        List<String> steps = new ArrayList<>();
+        PlanListener listener = new PlanListener() {
+            @Override
+            public void thinking(String delta) {
+                thinking.add(delta);
+            }
+
+            @Override
+            public void step(String tool, String label) {
+                steps.add(tool + ":" + label);
+            }
+        };
+        OpenAiPlanner.StreamAccumulator accumulator = planner.new StreamAccumulator();
+
+        accumulator.accept(mapper.readTree("""
+                {"choices":[{"delta":{"reasoning_content":"先确认方向"}}]}
+                """), listener);
+        accumulator.accept(mapper.readTree("""
+                {"choices":[{"delta":{"tool_calls":[
+                  {"index":0,"function":{"name":"flip_layer","arguments":"{\\"direct"}}
+                ]}}]}
+                """), listener);
+        accumulator.accept(mapper.readTree("""
+                {"choices":[{"delta":{"tool_calls":[
+                  {"index":0,"function":{"arguments":"ion\\":\\"horizontal\\"}"}}
+                ]}}]}
+                """), listener);
+        accumulator.accept(mapper.readTree("""
+                {"choices":[{"delta":{"content":"好的"}}]}
+                """), listener);
+
+        PlanResult result = accumulator.result();
+
+        assertThat(thinking).containsExactly("先确认方向", "好的");
+        assertThat(steps).containsExactly("flip_layer:翻转");
+        assertThat(result.reply()).isEqualTo("好的");
+        assertThat(result.calls()).hasSize(1);
+        assertThat(result.calls().get(0).tool()).isEqualTo("flip_layer");
+        assertThat(result.calls().get(0).params()).containsEntry("direction", "horizontal");
+    }
+
+    @Test
+    void streamRequestSetsStreamFlag() {
+        Map<String, Object> body = planner.requestBody("水平翻转", "画布 640×480", true);
+
+        assertThat(body).containsEntry("stream", true);
+        assertThat(planner.requestBody("水平翻转", "画布 640×480")).doesNotContainKey("stream");
     }
 }

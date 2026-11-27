@@ -185,6 +185,7 @@ app.image.agnes.api-key=你的 Key
 | POST | `/api/sessions/{id}/exports` | 导出 zip：当前画布合成图或指定素材 + `manifest.json` | 200 / 404 / 422 |
 | GET | `/api/sessions/{id}/messages` | Agent 对话记录（按创建时间升序） | 200 / 404 |
 | POST | `/api/sessions/{id}/messages` | 发送一句指令，返回本轮计划 | 201 / 404 |
+| POST | `/api/sessions/{id}/messages/stream` | 流式发送：`phase/thinking/step/turn/error` SSE 事件 | 200 / 404 |
 | POST | `/api/sessions/{id}/messages/{tid}/confirm` | 确认并执行多步计划 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/messages/{tid}/cancel` | 取消待执行步骤 | 200 / 404 / 409 |
 | POST | `/api/sessions/{id}/messages/{tid}/retry` | 重试失败步骤 | 200 / 404 / 409 |
@@ -227,6 +228,8 @@ app.image.agnes.api-key=你的 Key
 - 步骤状态随执行实时写回 `agent_runs.plan`，刷新后按落库状态恢复；失败的步骤返回可读错误，可重试
 - 发送时读取当前选区，把 `mask_asset_id` 钉进所有带该参数的计划步骤；第一步执行后 revision 会变，后续步骤靠显式 id 继续使用同一张遮罩
 - 规划模型不可用、返回未知工具或非法参数时不会污染会话：本轮落为 `failed` 或直接给出中文说明
+- 流式发送把规划过程推给浏览器：`phase` 阶段文案、`thinking` 模型增量、`step` 已识别步骤，最后一条 `turn` 与普通接口返回同构；模型端点不支持流式时自动回退普通请求
+- 流式响应使用 `fetch + ReadableStream` 解析（`EventSource` 不能带 POST 请求体）；规划在独立线程池执行，客户端断开不影响本轮落库
 
 ## 测试
 
@@ -273,6 +276,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] Agent 工具注册表、画布摘要与 Mock/OpenAI 兼容规划器
 - [x] 对话落库（`agent_runs`）、单步执行、多步确认、取消与重试
 - [x] 编辑器左栏对话与计划卡片联调
+- [x] 规划过程 SSE 流式（阶段 / 模型思考 / 已识别步骤实时可见，模型不支持时回退普通请求）
 - [x] 工具执行外壳（参数校验、异步入队、会话写回）与 `GET /api/tools`；Agent 异步步骤续跑
 - [x] 十一参调色与四角去背景（异步任务、写回图层、单图采用、Agent 调用）
 - [x] AI 换背景、扩图与超分（拍平 / 写回 / 图片墙规则）

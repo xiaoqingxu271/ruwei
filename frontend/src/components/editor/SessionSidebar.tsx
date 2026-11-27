@@ -6,7 +6,6 @@ import MessageComposer from '@/components/editor/MessageComposer'
 import Button from '@/components/ui/Button'
 import { buttonClass } from '@/components/ui/buttonStyles'
 import { useSendMessage, useTurns } from '@/hooks/useAgent'
-import { errorMessage } from '@/hooks/useAuth'
 import { useSessions } from '@/hooks/useSessions'
 import { formatDateTime } from '@/lib/format'
 
@@ -44,7 +43,8 @@ export default function SessionSidebar({
       {historyOpen && <SessionList activeId={activeId} />}
 
       {activeId ? (
-        <Conversation sessionId={activeId} />
+        // key 让切换会话时清空发送中/流式进度，组件内无需再监听 sessionId
+        <Conversation key={activeId} sessionId={activeId} />
       ) : (
         <p className="text-faint min-h-0 flex-1 px-4 py-4 text-xs leading-relaxed">
           打开一个历史对话，或回到创作页开始新的一张。
@@ -65,20 +65,24 @@ function Conversation({ sessionId }: { sessionId: string }) {
   // 服务端 turn 落库后 turns 会多一条，派生值自然收起，不需要额外清状态。
   const [pending, setPending] = useState<{ text: string; baseCount: number } | null>(null)
   const pendingText =
-    pending && turns.length === pending.baseCount && !send.isError ? pending.text : null
+    pending && turns.length === pending.baseCount && !send.error ? pending.text : null
 
   const start = (text: string) => {
     setPending({ text, baseCount: turns.length })
-    send.mutate(text)
+    send.send(text)
   }
 
   return (
     <>
-      <AgentConversation sessionId={sessionId} pendingText={pendingText} />
+      <AgentConversation
+        sessionId={sessionId}
+        pendingText={pendingText}
+        progress={send.progress}
+      />
       <MessageComposer
-        pending={send.isPending || planActive}
+        pending={send.pending || planActive}
         pendingLabel={
-          send.isPending || pendingText
+          send.pending || pendingText
             ? '思考中…'
             : waitingApproval
               ? '等待确认'
@@ -86,7 +90,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
                 ? '执行中…'
                 : '发送'
         }
-        error={send.isError ? errorMessage(send.error) : null}
+        error={send.error}
         placeholder={
           waitingApproval
             ? '计划待确认：确认、取消后再发新指令'

@@ -5,7 +5,7 @@ import type { PlanStep, StepStatus, Turn } from '@/api/agent'
 import { isTerminal } from '@/api/runs'
 import Button from '@/components/ui/Button'
 import ProgressBar from '@/components/ui/ProgressBar'
-import { usePlanActions, useTurns } from '@/hooks/useAgent'
+import { usePlanActions, useTurns, type PlanProgress } from '@/hooks/useAgent'
 import { useRun } from '@/hooks/useRun'
 
 const STEP_LABEL: Record<StepStatus, string> = {
@@ -21,9 +21,11 @@ const STEP_LABEL: Record<StepStatus, string> = {
 export default function AgentConversation({
   sessionId,
   pendingText,
+  progress,
 }: {
   sessionId: string
   pendingText?: string | null
+  progress?: PlanProgress | null
 }) {
   const { data: turns = [], isPending } = useTurns(sessionId)
   const end = useRef<HTMLDivElement>(null)
@@ -31,7 +33,14 @@ export default function AgentConversation({
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
-  }, [turns.length, latest?.status, pendingText])
+  }, [
+    turns.length,
+    latest?.status,
+    pendingText,
+    progress?.phase,
+    progress?.labels.length,
+    progress?.thinking.length,
+  ])
 
   if (isPending) {
     return <p className="text-faint min-h-0 flex-1 px-4 py-4 text-xs">加载中…</p>
@@ -50,17 +59,17 @@ export default function AgentConversation({
       {turns.map((turn) => (
         <TurnBlock key={turn.id} turn={turn} sessionId={sessionId} />
       ))}
-      {pendingText && <PendingTurn key={pendingText} text={pendingText} />}
+      {pendingText && <PendingTurn key={pendingText} text={pendingText} progress={progress} />}
       <div ref={end} />
     </div>
   )
 }
 
 /**
- * 已发出、还在等规划返回的一轮：先把原话显示出来，
- * 再给一个带计时的思考行，避免输入框清空后窗口一片空白。
+ * 已发出、还在规划的一轮：先把原话显示出来，再把服务端流式推送的
+ * 阶段、模型输出和已识别的步骤展示出来，避免输入框清空后窗口一片空白。
  */
-function PendingTurn({ text }: { text: string }) {
+function PendingTurn({ text, progress }: { text: string; progress?: PlanProgress | null }) {
   const [seconds, setSeconds] = useState(0)
 
   useEffect(() => {
@@ -68,11 +77,37 @@ function PendingTurn({ text }: { text: string }) {
     return () => window.clearInterval(timer)
   }, [])
 
+  const phase =
+    progress?.phase ?? (seconds < 8 ? '正在理解需求，规划步骤…' : '模型较慢，仍在规划…')
+  const thinking = progress?.thinking ?? ''
+  const labels = progress?.labels ?? []
+
   return (
     <div className="animate-pop space-y-2">
       <p className="bg-soft text-ink ml-6 rounded-[12px] px-3 py-2 text-xs leading-relaxed">
         {text}
       </p>
+
+      {thinking && (
+        <p className="border-line text-faint mr-6 max-h-40 overflow-y-auto border-l pl-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words">
+          {thinking}
+        </p>
+      )}
+
+      {labels.length > 0 && (
+        <ul aria-label="已识别的步骤" className="mr-6 space-y-1.5">
+          {labels.map((label, index) => (
+            <li
+              key={`${index}-${label}`}
+              className="text-muted flex items-center gap-1.5 text-xs leading-relaxed"
+            >
+              <StepMark status="queued" />
+              <span className="min-w-0 break-words">{label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div
         role="status"
         aria-live="polite"
@@ -82,9 +117,7 @@ function PendingTurn({ text }: { text: string }) {
           aria-hidden
           className="border-line-strong mt-0.5 size-3 shrink-0 animate-spin rounded-full border-2 border-t-ink sm:mt-1"
         />
-        <span className="min-w-0 flex-1 text-[13px]">
-          {seconds < 8 ? '正在理解需求，规划步骤…' : '模型较慢，仍在规划…'}
-        </span>
+        <span className="min-w-0 flex-1 text-[13px]">{phase}</span>
         <span className="text-faint shrink-0 text-[13px] tabular-nums">{seconds}s</span>
       </div>
     </div>

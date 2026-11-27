@@ -61,11 +61,22 @@ public class AgentService {
                 .toList();
     }
 
+    public void ensureSession(UUID userId, UUID sessionId) {
+        sessions.detail(userId, sessionId);
+    }
+
     public TurnOut send(UUID userId, UUID sessionId, MessageIn input) {
+        return send(userId, sessionId, input, PlanListener.NONE);
+    }
+
+    public TurnOut send(UUID userId, UUID sessionId, MessageIn input, PlanListener listener) {
+        PlanListener progress = PlanListener.orNone(listener);
         SessionDetailOut session = sessions.detail(userId, sessionId);
         PlanResult planned;
         try {
-            planned = planner.plan(input.text(), CanvasBrief.describe(session));
+            progress.phase("正在理解需求，规划步骤…");
+            planned = planner.plan(input.text(), CanvasBrief.describe(session), progress);
+            progress.phase("正在整理步骤…");
         } catch (PlannerUnavailableException exception) {
             AgentTurn failed = new AgentTurn(UUID.randomUUID(), userId, sessionId,
                     session.revision(), input.text(), "", List.of(),
@@ -122,7 +133,7 @@ public class AgentService {
                 : AgentPlan.spoken(reply, calls, registry));
         if (calls.size() == 1 && !waiting) {
             turn.setStatus(RunStatus.running);
-            return execute(turns.save(turn), userId);
+            return execute(turns.save(turn), userId, progress);
         }
 
         turn.setStatus(RunStatus.queued);
@@ -252,10 +263,15 @@ public class AgentService {
     }
 
     private TurnOut execute(AgentTurn turn, UUID userId) {
+        return execute(turn, userId, PlanListener.NONE);
+    }
+
+    private TurnOut execute(AgentTurn turn, UUID userId, PlanListener listener) {
         List<Map<String, Object>> plan = AgentPlan.copy(turn.getPlan());
         String failure = null;
 
-        for (Map<String, Object> step : plan) {
+        for (int index = 0; index < plan.size(); index++) {
+            Map<String, Object> step = plan.get(index);
             if (failure != null) {
                 break;
             }
@@ -266,6 +282,8 @@ public class AgentService {
 
             String tool = String.valueOf(step.get("tool"));
             Map<String, Object> params = params(step);
+            listener.phase("正在执行 " + (index + 1) + "/" + plan.size() + "："
+                    + registry.labelOf(tool, params));
             step.put("status", AgentPlan.RUNNING);
             turn.setPlan(plan);
             turn.setStatus(RunStatus.running);

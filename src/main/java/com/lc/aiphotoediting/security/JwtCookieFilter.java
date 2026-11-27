@@ -50,6 +50,15 @@ public class JwtCookieFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    /**
+     * SSE 等异步请求完成时还会再走一遍过滤器链，默认跳过会让
+     * SecurityContext 为空，导致响应已提交后又被 AuthorizationFilter 拒绝。
+     */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     private String tokenFrom(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {

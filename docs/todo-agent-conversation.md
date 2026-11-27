@@ -30,6 +30,7 @@
 ```text
 GET  /api/sessions/{id}/messages                     → Turn[]
 POST /api/sessions/{id}/messages          {text}     → Turn（201）
+POST /api/sessions/{id}/messages/stream   {text}     → SSE（phase/thinking/step/turn/error）
 POST /api/sessions/{id}/messages/{tid}/confirm       → Turn
 POST /api/sessions/{id}/messages/{tid}/cancel        → Turn
 POST /api/sessions/{id}/messages/{tid}/retry         → Turn
@@ -89,6 +90,25 @@ PlanStep = {id, tool, label, depends_on, run_id, status}
 - [x] 前端浏览器联调：单步、多步确认、刷新保持
 - [x] 更新 README 与本文档
 - [x] 提交信息：`feat: Agent 对话与多步计划执行`
+
+## M5.3 规划过程 SSE 流式 ✅
+
+浏览器不再等整段规划返回才看到反应：发送后立刻拿到流式响应，模型的思考/说明逐字出现，
+已识别的步骤边规划边列出，最后一条事件携带与普通接口相同的 `Turn`。
+
+- [x] `POST /api/sessions/{id}/messages/stream`（`text/event-stream`，请求体同普通发送）
+  - 事件：`phase`（阶段文案）、`thinking`（模型输出增量）、`step`（已识别步骤）、
+    `turn`（最终 Turn）、`error`（失败文案）
+  - 会话不存在时在建立流之前返回 404；鉴权沿用 Cookie。
+- [x] `Planner.plan(goal, brief, PlanListener)`：默认忽略进度，Mock 无需改动
+- [x] `OpenAiPlanner`：请求带 `stream=true`，按 `data:` 行累积 content / reasoning_content
+  与 `tool_calls` 参数分片；端点不支持流式时自动回退普通请求
+- [x] `AgentService.send(..., PlanListener)`：规划前、整理步骤、执行每一步时推送阶段
+- [x] `AgentStreamService`：独立线程池执行阻塞规划，15 秒心跳、2 分钟上限；客户端断开不影响落库
+- [x] 前端 `fetch` + `ReadableStream` 解析 SSE（EventSource 不能发 POST），
+  思考尾部最多保留 2000 字符；最终 `turn` 事件直接写入 TanStack Query 缓存
+- [x] `JwtCookieFilter` 在异步派发时重新读取 Cookie，避免 SSE 完成时 SecurityContext 为空
+- [x] 测试：流式 delta 累积、流式接口返回最终 Turn、外来会话 404
 
 ## 风险与约定
 

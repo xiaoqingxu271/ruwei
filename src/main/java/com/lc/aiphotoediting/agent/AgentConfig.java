@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Locale;
@@ -40,5 +41,21 @@ public class AgentConfig {
         }
 
         throw new IllegalStateException("未知的 AGENT_PROVIDER：" + name);
+    }
+
+    /**
+     * 流式规划的执行线程。规划本身仍是一次阻塞的模型调用，
+     * 放到独立线程池里，HTTP 请求线程才能立刻返回 SseEmitter。
+     */
+    @Bean(name = "agentStreamExecutor", destroyMethod = "shutdown")
+    public ThreadPoolTaskExecutor agentStreamExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(8);
+        executor.setQueueCapacity(64);
+        executor.setThreadNamePrefix("agent-stream-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(5);
+        return executor;
     }
 }

@@ -6,4 +6,11 @@ package com.lc.aiphotoediting.agent;
 public interface Planner {
 
     PlanResult plan(String goal, String brief);
+
+    /**
+     * 支持流式进度的规划。默认实现忽略进度，保证 Mock 与旧实现无需改动。
+     */
+    default PlanResult plan(String goal, String brief, PlanListener listener) {
+        return plan(goal, brief);
+    }
 }
