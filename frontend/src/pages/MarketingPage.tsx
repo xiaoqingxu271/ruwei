@@ -19,6 +19,10 @@ import {
 } from '@/lib/marketing'
 import { toast } from '@/stores/toasts'
 
+// 营销图与投放尺寸属于教程第二版，后端还没有注册这两个工具。接入前先把入口置灰，
+// 避免用户点击后只收到「未知的工具：generate_marketing」。
+const TOOLS_READY = false
+
 export default function MarketingPage() {
   const { sessionId = '' } = useParams()
   return sessionId ? <Workspace sessionId={sessionId} /> : <Picker />
@@ -155,12 +159,12 @@ function Workspace({ sessionId }: { sessionId: string }) {
       <section className="mb-8">
         <SectionHead
           title="四类营销图"
-          hint="以当前画布为参考生成，结果进图片墙，不改画布。"
+          hint="以当前画布为参考生成，结果进图片墙，不改画布。营销图生成即将上线。"
         />
         <input
           value={copy}
           onChange={(event) => setCopy(event.target.value)}
-          disabled={tools.busy}
+          disabled={!TOOLS_READY || tools.busy}
           placeholder="可选：海报文案或补充要求，例如「新品首发 限时 8 折」"
           className="border-line text-ink placeholder:text-faint focus:border-line-strong mb-4 w-full rounded-[11px] border bg-white/[0.03] px-4 py-2.5 text-sm outline-none transition-colors"
         />
@@ -171,9 +175,11 @@ function Workspace({ sessionId }: { sessionId: string }) {
               kind={item.id}
               label={item.label}
               hint={item.hint}
-              disabled={tools.busy}
-              running={tools.isRunning('generate_marketing', (params) => params.kind === item.id)}
+              disabled={!TOOLS_READY || tools.busy}
+              running={TOOLS_READY && tools.isRunning('generate_marketing', (params) => params.kind === item.id)}
+              soon={!TOOLS_READY}
               onGenerate={() =>
+                TOOLS_READY &&
                 tools.invoke('generate_marketing', {
                   kind: item.id,
                   caption: copy.trim() || undefined,
@@ -187,28 +193,28 @@ function Workspace({ sessionId }: { sessionId: string }) {
       <section className="mb-8">
         <SectionHead
           title="投放尺寸"
-          hint="扩到目标比例，主体不被裁切。默认可一次出三个投放尺寸。"
+          hint="扩到目标比例，主体不被裁切。默认一次出三个尺寸（即将上线，可先在编辑器用「扩图」）。"
         />
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={tools.busy}
-            onClick={() => tools.invoke('prepare_delivery_sizes')}
+            disabled={!TOOLS_READY || tools.busy}
+            onClick={() => TOOLS_READY && tools.invoke('prepare_delivery_sizes')}
             className="bg-primary rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-[#0d0f11] transition-colors hover:bg-white disabled:opacity-40"
           >
-            {deliveryRunning() ? '生成中…' : '生成 1:1 / 4:5 / 9:16'}
+            {TOOLS_READY ? (deliveryRunning() ? '生成中…' : '生成 1:1 / 4:5 / 9:16') : '即将上线'}
           </button>
           {DELIVERY_RATIOS.map((ratio) => (
             <button
               key={ratio.value}
               type="button"
-              disabled={tools.busy}
-              onClick={() => tools.invoke('prepare_delivery_sizes', { ratios: [ratio.value] })}
+              disabled={!TOOLS_READY || tools.busy}
+              onClick={() => TOOLS_READY && tools.invoke('prepare_delivery_sizes', { ratios: [ratio.value] })}
               className="border-line text-muted hover:border-line-strong hover:text-ink rounded-[11px] border px-4 py-2.5 text-[13px] transition-colors disabled:opacity-40"
             >
               <span className="text-ink font-medium">{ratio.label}</span>
               <span className="text-faint ml-2">
-                {deliveryRunning(ratio.value) ? '生成中…' : ratio.size}
+                {TOOLS_READY && deliveryRunning(ratio.value) ? '生成中…' : ratio.size}
               </span>
             </button>
           ))}
@@ -303,6 +309,7 @@ function KindCard({
   hint,
   disabled,
   running,
+  soon,
   onGenerate,
 }: {
   kind: string
@@ -310,6 +317,7 @@ function KindCard({
   hint: string
   disabled: boolean
   running: boolean
+  soon?: boolean
   onGenerate: () => void
 }) {
   return (
@@ -334,9 +342,10 @@ function KindCard({
             type="button"
             disabled={disabled}
             onClick={onGenerate}
+            title={soon ? '营销图生成将在后续版本开放' : undefined}
             className="border-line text-ink hover:border-line-strong rounded-[8px] border px-3 py-1 text-[13px] font-medium transition-colors disabled:opacity-40"
           >
-            {running ? '生成中…' : '生成'}
+            {soon ? '即将上线' : running ? '生成中…' : '生成'}
           </button>
         </div>
         <p className="text-faint mt-1.5 flex-1 text-[13px] leading-relaxed">{hint}</p>

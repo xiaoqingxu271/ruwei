@@ -20,6 +20,9 @@ import { toast } from '@/stores/toasts'
 
 const MAX_IMAGES = 20
 
+// 批量处理属于第二版，后端 /api/batches 尚未接入；入口先保留为只读预览。
+const BATCH_READY = false
+
 const BG_PRESETS = [
   { label: '浅木桌面', prompt: '浅木色桌面，晨光从左侧照入' },
   { label: '纯白影棚', prompt: '纯白影棚背景，柔和顶光' },
@@ -37,7 +40,7 @@ function Compose() {
   const create = useCreateBatch()
   const upload = useUploadAsset()
   const { data: groups = [] } = useAssetLibrary()
-  const { data: history = [] } = useBatches()
+  const { data: history = [] } = useBatches(BATCH_READY)
   const [assets, setAssets] = useState<Asset[]>([])
   const [draft, setDraft] = useState<BatchDraft>(EMPTY_DRAFT)
   const blocked = draftReady(draft, assets.length)
@@ -70,6 +73,13 @@ function Compose() {
         </h1>
         <p className="text-muted mt-2 max-w-2xl text-sm">
           对多张图走同一套像素处理：去背景、换背景、调色、超分、扩图、投放尺寸。
+        </p>
+        <p className="border-line bg-white/[0.03] text-muted mt-4 rounded-[12px] border px-4 py-3 text-[13px]">
+          批量处理属于后续版本，接口尚未接入。当前可以先用编辑器逐张处理，或在
+          <Link to="/marketing" className="text-ink mx-1 underline">
+            导出物料
+          </Link>
+          页打包下载。
         </p>
       </header>
 
@@ -165,11 +175,11 @@ function Compose() {
 
           <button
             type="button"
-            disabled={Boolean(blocked) || create.isPending}
-            onClick={start}
+            disabled={!BATCH_READY || Boolean(blocked) || create.isPending}
+            onClick={() => BATCH_READY && start()}
             className="bg-primary mt-4 flex w-full items-center justify-center gap-2 rounded-[12px] py-3.5 text-[15px] font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
           >
-            {create.isPending ? '提交中…' : '开始处理'}
+            {BATCH_READY ? (create.isPending ? '提交中…' : '开始处理') : '批量处理即将上线'}
             <span aria-hidden>→</span>
           </button>
 

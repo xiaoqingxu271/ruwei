@@ -10,8 +10,8 @@ import { toast } from '@/stores/toasts'
 const LIST_KEY = ['batches']
 const batchKey = (id: string) => ['batch', id]
 
-export function useBatches() {
-  return useQuery({ queryKey: LIST_KEY, queryFn: batchesApi.list })
+export function useBatches(enabled = true) {
+  return useQuery({ queryKey: LIST_KEY, queryFn: batchesApi.list, enabled })
 }
 
 export function useBatch(id: string | null) {
