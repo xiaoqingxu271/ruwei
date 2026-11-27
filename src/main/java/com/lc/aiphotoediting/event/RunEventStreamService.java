@@ -1,20 +1,22 @@
 package com.lc.aiphotoediting.event;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
-import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
-import org.springframework.data.redis.listener.Topic;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -24,18 +26,24 @@ import java.util.function.Supplier;
 
 /**
  * 一次订阅一个 run 的 SSE。
- * 先挂 Redis 监听再发快照，避免两步之间任务结束导致连接空等（与原项目一致）。
+ *
+ * <p>这里用一个常驻的 {@code run:*} 模式监听 + 内存注册表，而不是为每个连接
+ * add/remove 一个频道监听：Spring Data Redis 的共享订阅在频道被全部取消后会关闭底层
+ * Subscription，之后再订阅同一连接会抛 {@code RedisInvalidSubscriptionException}，
+ * 且该容器无法自行恢复。常驻模式订阅不会经历取消/重建，连接断开时由容器负责重连。
  */
 @Service
-public class RunEventStreamService {
+public class RunEventStreamService implements MessageListener {
 
     private static final Logger log = LoggerFactory.getLogger(RunEventStreamService.class);
 
     private static final long TIMEOUT_MS = 10 * 60 * 1000L;
     private static final long HEARTBEAT_SECONDS = 15;
+    private static final PatternTopic TOPIC = new PatternTopic("run:*");
 
     private final RedisMessageListenerContainer container;
     private final ObjectMapper objectMapper;
+    private final ConcurrentHashMap<String, Set<Stream>> streams = new ConcurrentHashMap<>();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "run-sse-heartbeat");
         thread.setDaemon(true);
@@ -47,70 +55,98 @@ public class RunEventStreamService {
         this.objectMapper = objectMapper;
     }
 
+    @PostConstruct
+    void subscribe() {
+        container.addMessageListener(this, TOPIC);
+    }
+
+    @PreDestroy
+    void shutdown() {
+        streams.values().forEach(set -> set.forEach(Stream::close));
+        streams.clear();
+        scheduler.shutdownNow();
+    }
+
     public SseEmitter open(UUID runId, Supplier<RunSnapshot> snapshotSupplier) {
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
-        Subscription subscription = new Subscription(
-                emitter, new ChannelTopic(RunEventPublisher.channel(runId)));
+        Stream stream = new Stream(runId.toString(), emitter);
+        streams.computeIfAbsent(stream.runId, key -> ConcurrentHashMap.newKeySet()).add(stream);
 
-        container.addMessageListener(subscription, subscription.topic());
-        emitter.onCompletion(subscription::close);
-        emitter.onTimeout(subscription::close);
-        emitter.onError(exception -> subscription.close());
+        emitter.onCompletion(stream::close);
+        emitter.onTimeout(stream::close);
+        emitter.onError(exception -> stream.close());
 
         RunSnapshot snapshot;
         try {
             snapshot = snapshotSupplier.get();
         } catch (RuntimeException exception) {
-            subscription.close();
+            stream.close();
             throw exception;
         }
 
-        if (!subscription.sendSnapshot(snapshot) || isTerminal(snapshot.status())) {
-            subscription.close();
+        if (!stream.sendSnapshot(snapshot) || isTerminal(snapshot.status())) {
+            stream.close();
             return emitter;
         }
 
-        subscription.scheduleHeartbeat(scheduler.scheduleAtFixedRate(
-                () -> {
-                    if (!subscription.ping()) {
-                        subscription.close();
-                    }
-                },
-                HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS));
+        stream.startHeartbeat();
         return emitter;
     }
 
-    @PreDestroy
-    public void shutdown() {
-        scheduler.shutdownNow();
+    @Override
+    public void onMessage(Message message, byte[] pattern) {
+        String body = new String(message.getBody(), StandardCharsets.UTF_8);
+        String runId = idOf(body);
+        if (runId == null) {
+            return;
+        }
+        Set<Stream> subscribers = streams.get(runId);
+        if (subscribers == null) {
+            return;
+        }
+        for (Stream stream : subscribers) {
+            stream.onEvent(body);
+        }
     }
 
-    private boolean isTerminal(String status) {
+    private String idOf(String body) {
+        try {
+            String id = objectMapper.readTree(body).path("id").asText(null);
+            return id == null || id.isBlank() ? null : id;
+        } catch (RuntimeException exception) {
+            log.debug("忽略无法解析的任务事件", exception);
+            return null;
+        }
+    }
+
+    private static boolean isTerminal(String status) {
         return "succeeded".equals(status) || "failed".equals(status) || "canceled".equals(status);
     }
 
-    private final class Subscription implements MessageListener {
+    private String statusOf(String body) {
+        try {
+            return objectMapper.readTree(body).path("status").asText(null);
+        } catch (RuntimeException exception) {
+            return null;
+        }
+    }
 
-        private final AtomicBoolean closed = new AtomicBoolean();
+    private final class Stream {
+
+        private final String runId;
         private final SseEmitter emitter;
-        private final Topic topic;
+        private final AtomicBoolean closed = new AtomicBoolean();
         private volatile ScheduledFuture<?> heartbeat;
 
-        private Subscription(SseEmitter emitter, Topic topic) {
+        private Stream(String runId, SseEmitter emitter) {
+            this.runId = runId;
             this.emitter = emitter;
-            this.topic = topic;
         }
 
-        private Topic topic() {
-            return topic;
-        }
-
-        @Override
-        public void onMessage(Message message, byte[] pattern) {
+        private void onEvent(String body) {
             if (closed.get()) {
                 return;
             }
-            String body = new String(message.getBody(), StandardCharsets.UTF_8);
             if (!send(body)) {
                 return;
             }
@@ -148,19 +184,14 @@ public class RunEventStreamService {
             }
         }
 
-        private void scheduleHeartbeat(ScheduledFuture<?> future) {
-            heartbeat = future;
+        private void startHeartbeat() {
+            heartbeat = scheduler.scheduleAtFixedRate(() -> {
+                if (closed.get() || !ping()) {
+                    close();
+                }
+            }, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS);
             if (closed.get()) {
-                future.cancel(false);
-            }
-        }
-
-        private String statusOf(String body) {
-            try {
-                return objectMapper.readTree(body).path("status").asText(null);
-            } catch (RuntimeException exception) {
-                log.debug("忽略无法解析的任务事件", exception);
-                return null;
+                heartbeat.cancel(false);
             }
         }
 
@@ -168,7 +199,13 @@ public class RunEventStreamService {
             if (!closed.compareAndSet(false, true)) {
                 return;
             }
-            container.removeMessageListener(this, topic);
+            Set<Stream> subscribers = streams.get(runId);
+            if (subscribers != null) {
+                subscribers.remove(this);
+                if (subscribers.isEmpty()) {
+                    streams.remove(runId, subscribers);
+                }
+            }
             if (heartbeat != null) {
                 heartbeat.cancel(false);
             }

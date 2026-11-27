@@ -3,6 +3,7 @@ package com.lc.aiphotoediting.config;
 import com.lc.aiphotoediting.auth.UserRepository;
 import com.lc.aiphotoediting.security.JwtCookieFilter;
 import com.lc.aiphotoediting.security.JwtService;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,6 +36,9 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        // SSE 完成/超时/断开时容器会发起 ASYNC/ERROR 分派，JWT 过滤器不处理
+                        // 这类分派，这里放行避免被误判为未登录而中断长连接。
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/auth/register",
                                 "/api/auth/login",

@@ -32,6 +32,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -201,6 +202,15 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse cannotRetry(CannotRetryTurnException exception) {
         return new ErrorResponse(exception.getMessage());
+    }
+
+    /**
+     * SSE 客户端主动断开时 Servlet 容器会抛这个异常，连接已不可写，按调试级别记录即可，
+     * 不应作为 500 打进错误日志。
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void clientDisconnected(AsyncRequestNotUsableException exception) {
+        log.debug("客户端已断开 SSE 连接", exception);
     }
 
     @ExceptionHandler(StorageException.class)
