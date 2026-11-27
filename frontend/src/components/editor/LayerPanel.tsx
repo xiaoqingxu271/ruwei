@@ -627,6 +627,9 @@ function SliderField({
         onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
         onPointerUp={commit}
         onLostPointerCapture={commit}
+        // 键盘用户用方向键调值不会触发指针事件，失焦或松开按键时同样要提交
+        onBlur={commit}
+        onKeyUp={commit}
       />
     </label>
   )
