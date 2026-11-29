@@ -150,6 +150,7 @@ scrape_configs:
 | `HTTP_PORT` / `HTTPS_PORT` | Nginx 宿主机端口，默认 `8080` / `443` |
 | `IMAGE_PROVIDER` / `AGNES_API_KEY` | 默认 `mock`；配置 Key 后调用真实模型 |
 | `MATTING_PROVIDER` | `auto`（默认，完整版 → 轻量版 → 本地抠图）或 `corner` |
+| `QUEUE_CONSUMER` | 消费者名；默认按 hostname+pid 自动生成，多副本无需手工配置，同一主机多进程可显式覆盖 |
 
 不要把这些密钥写进 Dockerfile、compose 默认值或提交到仓库；统一放 `.env`（被 gitignore）或部署平台的环境变量。证书同样不入库。
 
@@ -179,5 +180,5 @@ scrape_configs:
 ## 已知边界
 
 1. 仓库只暴露指标与健康端点，未内置 Prometheus/Grafana/告警规则；接入现成监控栈时按上面的指标建看板。
-2. `app` 单实例。队列消费者按 `queue.consumer` 固定为 `worker`，横向扩容前需要让消费者名按实例唯一；执行锁固定 10 分钟无续期，超长任务可能被重复执行。
+2. 消费者名已按 hostname+pid 自动唯一，可直接 `--scale app=3`（SSE 走 Redis Pub/Sub，任意实例都能推给订阅方）。剩余限制：执行锁固定 10 分钟无续期，超长任务可能被重复执行；`RunRecovery` 每个实例都会扫描，重复投递由执行幂等兜底，多实例时可考虑只让一个实例扫描。
 3. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

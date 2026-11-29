@@ -81,7 +81,8 @@ app:
     recovery-enabled: ${QUEUE_RECOVERY_ENABLED:true}
     stream: ${QUEUE_STREAM:retouch:runs}
     group: ${QUEUE_GROUP:workers}
-    consumer: ${QUEUE_CONSUMER:worker}
+    # 留空时按 hostname+pid 自动生成，保证多实例各自消费；显式配置优先
+    consumer: ${QUEUE_CONSUMER:}
     block-ms: ${QUEUE_BLOCK_MS:2000}
 
 springdoc:
