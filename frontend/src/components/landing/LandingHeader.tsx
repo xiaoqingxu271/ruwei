@@ -13,9 +13,12 @@ export default function LandingHeader({ account }: { account: string | null }) {
   return (
     <header className="absolute inset-x-0 top-0 z-40 border-b border-white/12">
       <div className="mx-auto flex h-[80px] max-w-[1440px] items-center gap-9 px-5 sm:px-8 lg:px-12">
-        <Link to="/" aria-label="AI 修图智能体首页" className="shrink-0">
+        <Link to="/" aria-label="入微首页" className="shrink-0">
           <BrandMark size="md">
-            <span className="text-[16px] font-semibold tracking-[-0.01em] text-white">AI 修图智能体</span>
+            <span className="flex flex-col leading-none">
+              <span className="text-[16px] font-semibold tracking-[0.04em] text-white">入微</span>
+              <span className="mt-1 text-[9px] font-medium tracking-[0.24em] text-white/45">RUWEI</span>
+            </span>
           </BrandMark>
         </Link>
 

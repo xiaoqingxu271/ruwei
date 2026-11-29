@@ -2,7 +2,7 @@
 
 ## 项目
 
-AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
+入微（RUWEI）的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 按 `docs/java-springboot-tutorial.md` 的章节顺序实现，原 Python 参考项目位于 `D:\Code\ai-picture-editor`。
 待办与当前阶段范围见 `docs/todo-init-and-auth.md`。
 

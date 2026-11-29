@@ -1,4 +1,5 @@
 # 一键部署：MySQL + Redis + MinIO + 应用（前端静态资源由应用同源托管）
+# 产品名：入微（RUWEI）；compose 项目名保持 ai-photo-editing，避免改变既有数据卷名。
 #
 #   cp .env.example .env    # 修改 JWT_SECRET 等
 #   docker compose --profile deploy up -d --build

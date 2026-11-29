@@ -1,4 +1,8 @@
-# AI 修图智能体（Java 版）
+# 入微（RUWEI）
+
+会听指令、按图层修图的 AI 修图工作台。
+
+> 产品名：入微（RUWEI）；仓库/项目名：`ruwei`。Java 包名 `com.lc.aiphotoediting`、Maven artifactId `ai-photo-editing` 与 Compose 项目名保持不变，避免影响既有镜像、部署路径和数据卷。品牌规范见 `docs/brand.md`。
 
 Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md` 的章节顺序实现。
 

@@ -1,4 +1,4 @@
-# 用 Spring Boot + Java 重做 AI 修图智能体
+# 用 Spring Boot + Java 重做入微（RUWEI）
 
 > 基于本仓库 Python 版（FastAPI + LangChain/LangGraph + React/Konva）的架构，给出 Java 版从 0 到上线的完整教程大纲。
 > 每一节都写清楚：**要做什么 → 关键类/接口 → 怎么验收**。

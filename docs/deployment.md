@@ -187,7 +187,7 @@ docker compose --profile deploy --profile observability up -d
 | Grafana | http://127.0.0.1:3000 | 默认 `admin / admin`，首次登录后改密码 |
 | Alertmanager | 容器内 `alertmanager:9093` | 不发布宿主机端口；只在容器网络内接收 Prometheus 告警 |
 
-- 看板「AI 修图智能体概览」（uid `retouch-overview`）随 provisioning 自动导入：队列积压、当前任务数、完成速率、失败率、工具耗时、锁争用与恢复。
+- 看板「入微概览」（uid `retouch-overview`）随 provisioning 自动导入：队列积压、当前任务数、完成速率、失败率、工具耗时、锁争用与恢复。
 - 告警规则在 `deploy/observability/alerts.yml`：应用不可达、队列积压 > 100 持续 10 分钟、失败率 > 20% 持续 10 分钟、10 分钟锁争用 > 10 次。
 - 通知渠道：在 `.env` 设置 `ALERT_WEBHOOK_URL`（钉钉/飞书/Slack 机器人地址），容器启动时渲染进 Alertmanager；未设置时告警仍可在 Prometheus/Grafana 查看，但不会外发。Webhook 地址含密钥，只放 `.env`，不要提交。
 - 修改告警或路由后：`docker compose --profile observability up -d alertmanager prometheus`，并用 `docker compose logs alertmanager` 确认配置加载成功。

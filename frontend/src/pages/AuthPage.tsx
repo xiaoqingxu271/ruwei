@@ -70,9 +70,9 @@ export default function AuthPage() {
       <div className="glass-strong shadow-panel relative z-10 w-full max-w-[500px] rounded-[28px] px-10 py-11 sm:px-12">
         <div className="flex flex-col items-center text-center">
           <BrandMark size="lg" />
-          <p className="text-ink mt-4 text-[22px] font-semibold tracking-wide">
-            AI 修图智能体
-          </p>
+          <p className="text-ink mt-4 text-[22px] font-semibold tracking-[0.12em]">入微</p>
+          <p className="text-faint mt-1.5 text-[9px] tracking-[0.34em]">RUWEI</p>
+          <p className="text-muted mt-3 text-xs tracking-[0.08em]">修到入微</p>
 
           <div className="mt-5 flex w-full items-center gap-3">
             <span aria-hidden className="bg-line h-px flex-1" />

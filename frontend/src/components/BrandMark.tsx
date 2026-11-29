@@ -21,15 +21,14 @@ export default function BrandMark({
         className={`bg-primary grid shrink-0 place-items-center text-[#15180f] shadow-[0_8px_24px_-12px_rgb(207_242_117/0.45)] ${GLYPH_SIZE[size]}`}
         aria-hidden
       >
-        <svg viewBox="0 0 24 24" fill="none" className="size-[58%]">
-          <rect x="3.5" y="3.5" width="12" height="12" rx="3.5" stroke="currentColor" strokeWidth="2" />
-          <path
-            d="M8.5 20.5H17a3.5 3.5 0 0 0 3.5-3.5V8.5"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <circle cx="15.5" cy="3.5" r="1.55" fill="currentColor" />
+        <svg viewBox="0 0 32 32" fill="none" className="size-[64%]">
+          <g stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7 13V11a4 4 0 0 1 4-4h2" />
+            <path d="M19 7h2a4 4 0 0 1 4 4v2" />
+            <path d="M25 19v2a4 4 0 0 1-4 4h-2" />
+            <path d="M13 25h-2a4 4 0 0 1-4-4v-2" />
+          </g>
+          <circle cx="16" cy="16" r="2.6" fill="currentColor" />
         </svg>
       </span>
       {children}
