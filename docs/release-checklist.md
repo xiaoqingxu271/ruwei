@@ -36,6 +36,7 @@
 - [ ] 画布编辑、撤销/重做、导出下载。
 - [ ] 队列指标：`curl -s 127.0.0.1:7302/actuator/prometheus | grep retouch_queue_pending_messages` 无持续增长。
 - [ ] 失败率：`retouch_runs_finished_total{outcome="failed"}` 没有异常跳升。
+- [ ] 监控（启用 observability profile 时）：Prometheus targets 全部 UP，Grafana 看板有数据，`/alerts` 无意外告警。
 - [ ] Nginx 错误日志无 502/504 风暴：`docker compose logs nginx | grep -E " 502 | 504 "`。
 
 ## 回滚

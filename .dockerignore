@@ -15,4 +15,5 @@ models
 local.properties
 .env
 *.log
+deploy/certs
 docs/design-references

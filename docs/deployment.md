@@ -11,6 +11,8 @@
 | `mysql` | `mysql:8.0` | `3306` | 数据库，Flyway 自动迁移 |
 | `redis` | `redis:5.0` | `6379` | Streams 任务队列 + Pub/Sub |
 | `minio` | `minio/minio` | `7313` / `7314` | S3 API / 控制台 |
+| `prometheus`（可选） | `prom/prometheus:v2.55.1` | `127.0.0.1:9090` | 指标抓取与告警规则 |
+| `grafana`（可选） | `grafana/grafana:11.4.0` | `127.0.0.1:3000` | 预置看板 |
 
 `mysql`、`redis`、`minio` 默认启动；`app` 与 `nginx` 在 `deploy` profile 下，`--profile deploy` 一次拉起全栈。
 
@@ -136,7 +138,26 @@ scrape_configs:
       - targets: ["app:7302"]
 ```
 
-建议告警：`retouch_queue_pending_messages > 100` 持续 10 分钟、`retouch_runs_finished_total{outcome="failed"}` 比例升高、readiness 连续失败。仓库只提供指标端点，不内置 Prometheus/Grafana 容器。
+### 监控看板（可选）
+
+```bash
+docker compose --profile deploy --profile observability up -d
+```
+
+| 服务 | 地址 | 说明 |
+| --- | --- | --- |
+| Prometheus | http://127.0.0.1:9090 | 抓取 `/actuator/prometheus`，数据保留 15 天 |
+| Grafana | http://127.0.0.1:3000 | 默认 `admin / admin`，首次登录后改密码 |
+
+- 看板「AI 修图智能体概览」（uid `retouch-overview`）随 provisioning 自动导入：队列积压、当前任务数、完成速率、失败率、工具耗时、锁争用与恢复。
+- 告警规则在 `deploy/observability/alerts.yml`：应用不可达、队列积压 > 100 持续 10 分钟、失败率 > 20% 持续 10 分钟、10 分钟锁争用 > 10 次。规则只在 Prometheus 的 `/alerts` 页面展示，未接 Alertmanager/通知渠道。
+- 两个端口都只绑定 `127.0.0.1`。远程查看用 SSH 隧道，或在带认证的反向代理后暴露：
+
+  ```bash
+  ssh -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 user@server
+  ```
+
+- `GRAFANA_PASSWORD` 在 `.env` 中设置；默认 `admin` 只用于本机，禁止直接对公网开放。
 
 ## 关键配置
 
@@ -169,7 +190,7 @@ scrape_configs:
 | --- | --- |
 | `backend` | MySQL 8 + Redis 5 service，MinIO 用 `docker run` 启动到 7313，执行 `sh ./mvnw -B test`，上传 surefire 报告 |
 | `frontend` | `npm ci` + `npm run build`（Node 24） |
-| `deploy-config` | `docker compose config`（基础与 TLS 叠加）、两个 Nginx 配置的 `nginx -t`（自签临时证书） |
+| `deploy-config` | `docker compose config`（基础与 TLS 叠加）、两个 Nginx 配置的 `nginx -t`（自签临时证书）、`promtool check config/rules`、Grafana 看板 JSON 校验 |
 | `image` | 非 PR 时用 Buildx 构建镜像并复用 GHA 缓存，不推送 |
 
 - `mvnw` 在仓库中没有可执行位，CI 用 `sh ./mvnw`；本地 Git Bash 仍可直接 `./mvnw`。
@@ -179,6 +200,6 @@ scrape_configs:
 
 ## 已知边界
 
-1. 仓库只暴露指标与健康端点，未内置 Prometheus/Grafana/告警规则；接入现成监控栈时按上面的指标建看板。
+1. 可选 `observability` profile 已内置 Prometheus、Grafana 看板和基础告警；尚未接 Alertmanager/通知渠道，也没有长期存储与多副本高可用。
 2. 消费者名已按 hostname+pid 自动唯一，执行锁是带 token 的 10 分钟租约并在执行期间续期，可直接 `--scale app=3`（SSE 走 Redis Pub/Sub，任意实例都能推给订阅方）。剩余限制：`RunRecovery` 每个实例都会扫描，重复投递由执行幂等兜底，多实例时可考虑只让一个实例扫描。
 3. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

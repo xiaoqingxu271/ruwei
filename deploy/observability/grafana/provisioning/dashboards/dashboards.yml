@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: retouch
+    orgId: 1
+    folder: AI 修图
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

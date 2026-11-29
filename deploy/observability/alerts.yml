@@ -1,0 +1,40 @@
+groups:
+  - name: retouch
+    rules:
+      - alert: RetouchAppDown
+        expr: up{job="ai-photo-editing"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AI 修图应用无响应"
+          description: "Prometheus 连续 2 分钟抓不到 app:7302/actuator/prometheus。"
+
+      - alert: RetouchQueueBacklog
+        expr: retouch_queue_pending_messages > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "任务队列积压超过 100 条"
+          description: "消费者组 pending 持续 10 分钟高于 100，检查 worker 是否存活、任务是否超时。"
+
+      - alert: RetouchRunFailureRateHigh
+        expr: |
+          sum(rate(retouch_runs_finished_total{outcome="failed"}[10m]))
+            / clamp_min(sum(rate(retouch_runs_finished_total[10m])), 1e-9) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "任务失败率超过 20%"
+          description: "最近 10 分钟失败任务占比高于 20%，检查模型、存储或数据库错误。"
+
+      - alert: RetouchLockContention
+        expr: increase(retouch_runs_lock_busy_total[10m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "执行锁争用升高"
+          description: "10 分钟内锁被其他 worker 占用超过 10 次，可能存在重复投递或消费者配置冲突。"

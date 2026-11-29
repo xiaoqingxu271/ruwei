@@ -131,6 +131,20 @@ jobs:
             -v "$PWD/deploy/certs:/etc/nginx/certs:ro" \
             nginx:1.27-alpine nginx -t
 
+      - name: Prometheus 配置与告警规则
+        run: |
+          docker run --rm \
+            -v "$PWD/deploy/observability:/etc/prometheus:ro" \
+            --entrypoint promtool \
+            prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
+          docker run --rm \
+            -v "$PWD/deploy/observability:/etc/prometheus:ro" \
+            --entrypoint promtool \
+            prom/prometheus:v2.55.1 check rules /etc/prometheus/alerts.yml
+
+      - name: Grafana 看板 JSON
+        run: python3 -m json.tool deploy/observability/grafana/dashboards/retouch.json > /dev/null
+
   image:
     name: 镜像构建
     # PR 只跑测试与配置校验；合并到主分支或打 tag 时再验证完整镜像

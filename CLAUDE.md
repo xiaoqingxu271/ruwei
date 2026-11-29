@@ -91,6 +91,8 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 任务指标统一走 `RunMetrics`（前缀 `retouch.runs.*` / `retouch.queue.pending_messages`）。新增状态流转要在 `ToolRunService` 补打点，不要在各工具里散落计数。
 - 新增 Gauge 查询外部依赖时必须在回调里捕获异常并返回 `NaN`，避免一次抓取失败导致整个 `/actuator/prometheus` 500。
 - readiness 只包含 `readinessState,db,redis`；MinIO 故障不应阻塞应用启动，存储状态看整体 health 与 `/api/health`。
+- 监控栈是可选 `observability` profile：Prometheus/Grafana 端口只绑 `127.0.0.1`，`GRAFANA_PASSWORD` 默认值仅限本机；不要直接对公网开放。
+- 新增指标时同步 `deploy/observability/alerts.yml` 与 Grafana 看板（`deploy/observability/grafana/dashboards/retouch.json`）；CI 会跑 `promtool check config/rules` 和看板 JSON 校验。
 
 ### CI
 

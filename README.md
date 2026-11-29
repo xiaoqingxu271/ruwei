@@ -82,7 +82,7 @@ docker compose --profile deploy up -d --build
 
 HTTPS：把证书放到 `deploy/certs/`，然后叠加 `docker-compose.tls.yml` 启动；Nginx 已配置 SSE 关闭缓冲、10 分钟读超时和 MinIO 同源代理。证书生成、域名与回滚说明见 `docs/deployment.md`。
 
-监控：`/actuator/health` 给编排探活（只有状态），`/actuator/prometheus` 提供队列积压、任务数量与耗时等指标，仅容器网络/回环可访问；Nginx 只放行健康检查。指标列表与抓取示例见 `docs/deployment.md`。
+监控：`/actuator/health` 给编排探活（只有状态），`/actuator/prometheus` 提供队列积压、任务数量与耗时等指标，仅容器网络/回环可访问；Nginx 只放行健康检查。可选 `--profile observability` 会启动 Prometheus + Grafana（看板与告警自动导入，端口仅绑定回环），说明见 `docs/deployment.md`。
 
 CI：`.github/workflows/ci.yml` 跑后端测试（MySQL/Redis/MinIO）、前端构建、Compose/Nginx 配置校验与镜像构建；上线前按 `docs/release-checklist.md` 核对备份、证书、迁移与回滚。
 
