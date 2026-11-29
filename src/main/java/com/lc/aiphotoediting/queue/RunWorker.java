@@ -132,26 +132,44 @@ public class RunWorker implements SmartLifecycle {
                 StreamOffset.create(properties.resolvedStream(), ReadOffset.lastConsumed()));
     }
 
-    private void handle(MapRecord<String, Object, Object> record) {
+    /**
+     * 消息只在确认本次已处理（含已终态、任务不存在）后 ACK。
+     * 锁被占用时保留消息，等持有者结束或崩溃后由 {@link #reclaimStale()} 重新认领；
+     * 临时故障同样不 ACK，避免把任务从队列里丢掉。方法包级可见以便测试。
+     */
+    void handle(MapRecord<String, Object, Object> record) {
         Object rawRunId = record.getValue().get("run_id");
         String runId = rawRunId == null ? null : rawRunId.toString();
-        try {
-            if (runId == null || runId.isBlank()) {
-                log.warn("忽略缺少 run_id 的队列消息 {}", record.getId());
-                return;
-            }
-            executor.execute(UUID.fromString(runId));
-        } catch (RuntimeException exception) {
-            log.error("处理队列消息失败 {}", record.getId(), exception);
-        } finally {
+        if (runId == null || runId.isBlank()) {
+            log.warn("忽略缺少 run_id 的队列消息 {}", record.getId());
             acknowledge(record);
+            return;
         }
+
+        ToolRunExecutor.Outcome outcome;
+        try {
+            outcome = executor.execute(UUID.fromString(runId));
+        } catch (IllegalArgumentException exception) {
+            log.warn("忽略 run_id 非法的队列消息 {}：{}", record.getId(), runId);
+            acknowledge(record);
+            return;
+        } catch (RuntimeException exception) {
+            log.error("处理队列消息失败，保留消息待重试 {}", record.getId(), exception);
+            return;
+        }
+
+        if (outcome == ToolRunExecutor.Outcome.BUSY) {
+            log.debug("任务正由其他 worker 执行，保留消息待认领 run={}", runId);
+            return;
+        }
+        acknowledge(record);
     }
 
     private void acknowledge(MapRecord<String, Object, Object> record) {
         try {
             redis.opsForStream().acknowledge(
-                    properties.resolvedStream(), properties.resolvedGroup(), record.getId());
+                    properties.resolvedStream(), properties.resolvedGroup(),
+                    new RecordId[]{record.getId()});
         } catch (RuntimeException exception) {
             log.warn("ACK 队列消息失败 {}", record.getId(), exception);
         }

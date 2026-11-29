@@ -44,24 +44,35 @@ public class ToolRunExecutor {
         }
     }
 
-    public void execute(UUID runId) {
+    /**
+     * 执行结果决定队列消息是否 ACK：只有确定本次已处理（或已终态）才 ACK；
+     * {@link Outcome#BUSY} 表示锁被其他执行者持有，消息必须留在 pending 里等待认领。
+     */
+    public enum Outcome {
+        EXECUTED,
+        ALREADY_FINISHED,
+        MISSING,
+        BUSY
+    }
+
+    public Outcome execute(UUID runId) {
         ToolRun run;
         try {
             run = runs.load(runId);
         } catch (RunNotFoundException exception) {
             log.warn("消息对应的任务不存在 run={}", runId);
-            return;
+            return Outcome.MISSING;
         }
 
         // 队列重投或 worker 重启后的重复消费不应二次执行
         if (run.getStatus().isTerminal()) {
-            return;
+            return Outcome.ALREADY_FINISHED;
         }
 
         String lockKey = "lock:run:" + runId;
         if (!lock(lockKey)) {
             log.info("任务已被其他 worker 处理 run={}", runId);
-            return;
+            return Outcome.BUSY;
         }
 
         boolean started = false;
@@ -92,6 +103,7 @@ public class ToolRunExecutor {
         }
 
         continuePlanQuietly(runId);
+        return Outcome.EXECUTED;
     }
 
     /**

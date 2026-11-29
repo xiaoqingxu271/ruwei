@@ -125,6 +125,31 @@ class ToolRunServiceTest {
     }
 
     @Test
+    void recoverRequeuesInterruptedRunAndGivesUpAfterLimit() {
+        ToolRun created = runs.create(userId, null, "generate_image", Map.of());
+
+        assertThatThrownBy(() -> runs.recover(created.getId(), 2))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("任务状态 queued 不能恢复");
+
+        runs.start(created.getId());
+        ToolRun first = runs.recover(created.getId(), 2);
+        assertThat(first.getStatus()).isEqualTo(RunStatus.queued);
+        assertThat(first.getRetries()).isEqualTo(1);
+        assertThat(first.getStage()).isEqualTo("等待恢复");
+        assertThat(first.getProgress()).isZero();
+        assertThat(first.getStartedAt()).isNull();
+
+        runs.start(created.getId());
+        runs.recover(created.getId(), 2);
+        runs.start(created.getId());
+        ToolRun failed = runs.recover(created.getId(), 2);
+
+        assertThat(failed.getStatus()).isEqualTo(RunStatus.failed);
+        assertThat(failed.getError()).isEqualTo("任务多次中断，请重试");
+    }
+
+    @Test
     void hidesRunsFromOtherUsers() {
         ToolRun created = runs.create(userId, null, "generate_image", Map.of());
         UUID other = users.save(new User("other_" + System.nanoTime(), "hash")).getId();

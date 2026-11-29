@@ -73,12 +73,13 @@ npm run dev
 
 ### 界面与设计系统
 
-- 中性石墨深色界面：`#0f1012` 画布、`#15171a` 实心面板，主按钮是浅灰底配深色字（`bg-primary` + `text-[#0d0f11]`），不使用蓝紫渐变、霓虹光晕、星点或玻璃模糊。
-- 选中与焦点用一层很浅的灰白（`bg-soft`、`border-line-strong`）表达，画布选区保留钢蓝色 `#5f98ad` 作为唯一的功能色。
-- 配色、圆角、阴影、字号全部是 `frontend/src/index.css` 的 `@theme` token，改一处全局生效；页面不要再写死颜色。
-- 左侧 76px 图标导航常驻（创作 / 编辑 / 导出 / 批量），页面统一「大标题 + 一行说明 + 右侧操作」的页头（`PageHeader`）。
+- 中性石墨深色界面配青柠识别色：`#0f110f` 画布、`#171916` 面板、`#cff275` 主按钮与焦点，颜色主要由商品作品承担，不使用蓝紫渐变或霓虹光晕。
+- `frontend/public/showcase/` 包含六组商品场景与三组精修前原图，均为已标注的 AI 演示素材；网页统一加载 1200×900 WebP。
+- 首页采用全屏沉浸式作品首屏、居中创作入口、非等宽案例画廊和可键盘操作的前后对比滑杆；创作页支持文字生成、上传精修和模板填入。
+- 左侧 76px 图标加文字导航常驻；编辑器主工具为点选、笔刷、裁剪、去背景、换背景、调色，翻转、扩图、超分、拆层归入“更多”菜单。
+- 配色、圆角、阴影、字号统一使用 `frontend/src/index.css` 的 `@theme` token，图标统一使用 `lucide-react`；保留跳过导航、焦点环、减少动效和键盘快捷键。
 - 页面：落地页、登录/注册、创作、编辑器（对话 + 画布 + 图层面板 + 图片墙）、候选选择、导出物料、批量编辑与批量进度。
-- 小屏适配：面板宽度分三档（<1360 256px / 1360–1799 288px / ≥1800 320px）；顶栏 1366/1440 分两行、≥1500 单行；对话栏可收起只留 40px 窄条。
+- 小屏适配：编辑器面板宽度分三档，工具区可横向滚动；首页在移动端保留作品与对比功能，不隐藏核心视觉内容。
 
 ## 用户认证接口
 
@@ -175,7 +176,9 @@ app.image.agnes.api-key=你的 Key
 - 编辑与放大都返回同样的 `RunOut`，并通过 `/api/runs/{id}` 或 SSE 查看进度与结果；产物 `kind=generated`、`source=tool`
 - 响应字段：`id`、`tool`、`status`、`progress`、`stage`、`error`、`prompt`、`candidates`、`result`
 - 任务投递到 Redis Stream `retouch:runs`，消费者组 `workers`；消费前检查终态，并用 `lock:run:{id}` 防止并发重复执行
+- 消息只在确定已处理（执行完成、已终态、任务不存在）后 ACK；锁被其他 worker 持有或临时故障时保留消息，等待重新认领
 - 未 ACK 的旧消息在 60 秒后通过 `XPENDING` + `XCLAIM` 认领（兼容 Redis 5，无 `XAUTOCLAIM`）
+- 断点恢复：启动时与每 60 秒扫描一次——`queued` 超过 30 秒重新投递；`running` 超过 15 分钟且执行锁已消失时放回 `queued` 再投递；同一任务最多恢复 3 次，超过直接标记失败并给出中文原因
 - 进度事件发到 Redis 频道 `run:{id}`，SSE 每 15 秒发送一次心跳注释，单个连接最长 10 分钟
 - Mock 模式下不需要任何外部 Key：提交提示词后四宫格会依次出现候选图
 
@@ -258,7 +261,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 
 - 默认 profile：`dev`，数据源在 `application-dev.yaml`
 - 测试 profile：`test`，数据源在 `src/test/resources/application-test.yaml`
-- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`
+- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`QUEUE_RECOVERY_ENABLED`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`
 
 ## 当前范围
 
@@ -277,6 +280,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 画幅比例与尺寸体系（固定交付尺寸、cover 扩图、编辑尺寸适配）
 - [x] Flyway `tool_runs` 表 + 单向状态机
 - [x] Redis Streams 队列与 Worker 消费（终态幂等、执行锁、未 ACK 认领）
+- [x] 队列断点恢复（锁占用不误 ACK、queued/running 补偿扫描、最多恢复 3 次）
 - [x] `POST /api/generations`、`POST /api/edits`、`POST /api/upscales`、`GET /api/runs/{id}`、`GET /events/runs/{id}` SSE
 - [x] Mock 模式下创作页 → 进度 → 四宫格候选图全链路
 - [x] Agnes 真实图像模型接入（文生图 / 图生图、比例映射、交付尺寸归一化）

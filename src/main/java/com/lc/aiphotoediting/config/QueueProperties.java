@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "app.queue")
 public record QueueProperties(
         boolean enabled,
+        boolean recoveryEnabled,
         String stream,
         String group,
         String consumer,

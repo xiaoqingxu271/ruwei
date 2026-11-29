@@ -141,6 +141,25 @@ public class ToolRun {
         finishedAt = now;
     }
 
+    /**
+     * 崩溃恢复：把长时间停在 running 的任务放回队列。超过次数上限直接失败，
+     * 避免反复重启的任务无限占用 worker。
+     */
+    public void recover(Instant now, int maxRecoveries) {
+        require(RunStatus.running, "恢复");
+        if (retries >= maxRecoveries) {
+            fail("任务多次中断，请重试", now);
+            return;
+        }
+        retries++;
+        status = RunStatus.queued;
+        progress = 0;
+        stage = "等待恢复";
+        startedAt = null;
+        finishedAt = null;
+        error = null;
+    }
+
     private void require(RunStatus expected, String action) {
         if (status != expected) {
             throw new IllegalStateException("任务状态 " + status + " 不能" + action);

@@ -76,6 +76,7 @@ app:
     threads: ${MATTING_THREADS:0}
   queue:
     enabled: ${QUEUE_WORKER_ENABLED:true}
+    recovery-enabled: ${QUEUE_RECOVERY_ENABLED:true}
     stream: ${QUEUE_STREAM:retouch:runs}
     group: ${QUEUE_GROUP:workers}
     consumer: ${QUEUE_CONSUMER:worker}

@@ -1,0 +1,136 @@
+package com.lc.aiphotoediting.queue;
+
+import com.lc.aiphotoediting.config.QueueProperties;
+import com.lc.aiphotoediting.run.RunStatus;
+import com.lc.aiphotoediting.run.ToolRun;
+import com.lc.aiphotoediting.run.ToolRunRepository;
+import com.lc.aiphotoediting.run.ToolRunService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class RunRecoveryTest {
+
+    @Mock
+    private ToolRunRepository runs;
+
+    @Mock
+    private ToolRunService service;
+
+    @Mock
+    private RunQueue queue;
+
+    @Mock
+    private StringRedisTemplate redis;
+
+    private RunRecovery recovery;
+
+    @BeforeEach
+    void setUp() {
+        QueueProperties properties = new QueueProperties(
+                true, true, "retouch-test:runs", "workers", "test-worker", 2000);
+        recovery = new RunRecovery(runs, service, queue, redis, properties);
+    }
+
+    @Test
+    void requeuesQueuedRunThatNeverReachedTheStream() {
+        UUID id = UUID.randomUUID();
+        ToolRun queued = runWithId(id);
+        when(runs.findByStatusAndCreatedAtBefore(
+                eq(RunStatus.queued), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(queued));
+
+        recovery.recoverOnce();
+
+        verify(queue).enqueue(id);
+    }
+
+    @Test
+    void recoversAbandonedRunningRunWhenTheLockIsGone() {
+        UUID id = UUID.randomUUID();
+        ToolRun running = runWithId(id);
+        ToolRun recovered = mock(ToolRun.class);
+        when(recovered.getStatus()).thenReturn(RunStatus.queued);
+        when(recovered.getId()).thenReturn(id);
+        when(recovered.getRetries()).thenReturn(1);
+        when(runs.findByStatusAndStartedAtBefore(
+                eq(RunStatus.running), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(running));
+        when(redis.hasKey("lock:run:" + id)).thenReturn(false);
+        when(service.recover(id, RunRecovery.MAX_RECOVERIES)).thenReturn(recovered);
+
+        recovery.recoverOnce();
+
+        verify(queue).enqueue(id);
+    }
+
+    @Test
+    void leavesRunningRunAloneWhileTheLockIsHeld() {
+        UUID id = UUID.randomUUID();
+        ToolRun running = runWithId(id);
+        when(runs.findByStatusAndStartedAtBefore(
+                eq(RunStatus.running), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(running));
+        when(redis.hasKey("lock:run:" + id)).thenReturn(true);
+
+        recovery.recoverOnce();
+
+        verifyNoInteractions(service, queue);
+    }
+
+    @Test
+    void doesNotRequeueWhenRecoveriesAreExhausted() {
+        UUID id = UUID.randomUUID();
+        ToolRun running = runWithId(id);
+        ToolRun failed = mock(ToolRun.class);
+        when(failed.getStatus()).thenReturn(RunStatus.failed);
+        when(runs.findByStatusAndStartedAtBefore(
+                eq(RunStatus.running), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(running));
+        when(redis.hasKey("lock:run:" + id)).thenReturn(false);
+        when(service.recover(id, RunRecovery.MAX_RECOVERIES)).thenReturn(failed);
+
+        recovery.recoverOnce();
+
+        verify(queue, never()).enqueue(any());
+    }
+
+    @Test
+    void keepsScanningWhenAnotherInstanceAlreadyAdvancedTheRun() {
+        UUID id = UUID.randomUUID();
+        ToolRun running = runWithId(id);
+        when(runs.findByStatusAndStartedAtBefore(
+                eq(RunStatus.running), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(running));
+        when(redis.hasKey("lock:run:" + id)).thenReturn(false);
+        when(service.recover(id, RunRecovery.MAX_RECOVERIES))
+                .thenThrow(new IllegalStateException("任务状态 queued 不能恢复"));
+
+        recovery.recoverOnce();
+
+        verify(queue, never()).enqueue(any());
+    }
+
+    private static ToolRun runWithId(UUID id) {
+        ToolRun run = mock(ToolRun.class);
+        when(run.getId()).thenReturn(id);
+        return run;
+    }
+}

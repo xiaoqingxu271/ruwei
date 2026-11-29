@@ -69,6 +69,17 @@ public class ToolRunService {
         return run;
     }
 
+    /**
+     * 把崩溃时停在 running 的任务放回队列；状态已被其他实例推进时抛 IllegalStateException。
+     */
+    @Transactional
+    public ToolRun recover(UUID id, int maxRecoveries) {
+        ToolRun run = load(id);
+        run.recover(Instant.now(), maxRecoveries);
+        publisher.publishAfterCommit(run);
+        return run;
+    }
+
     @Transactional(readOnly = true)
     public ToolRun get(UUID id, UUID userId) {
         return repository.findByIdAndUserId(id, userId).orElseThrow(RunNotFoundException::new);

@@ -22,3 +22,5 @@ app:
     stream: retouch-test:runs
     consumer: test-worker
     block-ms: 500
+    # 测试不启动补偿扫描，避免重投历史遗留任务；恢复逻辑由 RunRecoveryTest 单测覆盖
+    recovery-enabled: false
