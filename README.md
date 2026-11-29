@@ -203,10 +203,12 @@ app.image.agnes.api-key=你的 Key
 - 放大请求体：`asset_id`（必填）、`scale`（2–4，默认 2）；当前为本地双三次插值，不调用模型
 - 编辑与放大都返回同样的 `RunOut`，并通过 `/api/runs/{id}` 或 SSE 查看进度与结果；产物 `kind=generated`、`source=tool`
 - 响应字段：`id`、`tool`、`status`、`progress`、`stage`、`error`、`prompt`、`candidates`、`result`
-- 任务投递到 Redis Stream `retouch:runs`，消费者组 `workers`；消费前检查终态，并用 `lock:run:{id}` 的带 token 租约防止并发重复执行（执行中续期、按 token 条件释放）
+- 任务投递到 Redis Stream `retouch:runs`，消费者组 `workers`；`XADD` 带 `MAXLEN ~`（默认 10000，`QUEUE_MAX_LENGTH` 可调），长期运行流不会无界增长
+- 消费前检查终态，并用 `lock:run:{id}` 的带 token 租约防止并发重复执行（执行中续期、按 token 条件释放）
 - 消息只在确定已处理（执行完成、已终态、任务不存在）后 ACK；锁被其他 worker 持有或临时故障时保留消息，等待重新认领
 - 未 ACK 的旧消息在 60 秒后通过 `XPENDING` + `XCLAIM` 认领（兼容 Redis 5，无 `XAUTOCLAIM`）
 - 断点恢复：启动时与每 60 秒扫描一次——`queued` 超过 30 秒重新投递；`running` 超过 15 分钟且执行锁已消失时放回 `queued` 再投递；同一任务最多恢复 3 次，超过直接标记失败并给出中文原因；多实例通过 `lock:recovery` 租约选主，只有一个实例扫描
+- 补投去重：每次补投前写 `recovery:requeue:{id}`（10 分钟），worker 积压时不会每轮重复 `XADD`；投递失败立即释放标记，下一轮照常重试
 - 进度事件发到 Redis 频道 `run:{id}`，SSE 每 15 秒发送一次心跳注释，单个连接最长 10 分钟
 - Mock 模式下不需要任何外部 Key：提交提示词后四宫格会依次出现候选图
 
@@ -292,7 +294,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 
 - 默认 profile：`dev`，数据源在 `application-dev.yaml`
 - 测试 profile：`test`，数据源在 `src/test/resources/application-test.yaml`
-- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`QUEUE_RECOVERY_ENABLED`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`、`LIMITS_ENABLED`、`LOGIN_LIMIT_PER_5M`、`REGISTER_LIMIT_PER_HOUR`、`RUNS_LIMIT_PER_HOUR`、`MAX_ACTIVE_RUNS`
+- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`QUEUE_RECOVERY_ENABLED`、`QUEUE_MAX_LENGTH`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`、`LIMITS_ENABLED`、`LOGIN_LIMIT_PER_5M`、`REGISTER_LIMIT_PER_HOUR`、`RUNS_LIMIT_PER_HOUR`、`MAX_ACTIVE_RUNS`
 
 ## 当前范围
 

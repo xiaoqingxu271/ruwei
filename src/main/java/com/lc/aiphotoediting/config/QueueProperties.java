@@ -13,7 +13,8 @@ public record QueueProperties(
         String stream,
         String group,
         String consumer,
-        long blockMs
+        long blockMs,
+        long maxLength
 ) {
 
     public QueueProperties {
@@ -34,6 +35,13 @@ public record QueueProperties(
 
     public long resolvedBlockMs() {
         return blockMs > 0 ? blockMs : 2000;
+    }
+
+    /**
+     * 流的近似上限：消息只携带 run_id，但长期不裁剪会让 Redis 内存无界增长。
+     */
+    public long resolvedMaxLength() {
+        return maxLength > 0 ? maxLength : 10_000;
     }
 
     /**

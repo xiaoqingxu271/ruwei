@@ -18,7 +18,7 @@ class RunMetricsTest {
     private final ToolRunRepository runs = mock(ToolRunRepository.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final QueueProperties properties =
-            new QueueProperties(true, false, "runs", "workers", "test", 1000);
+            new QueueProperties(true, false, "runs", "workers", "test", 1000, 10_000);
 
     @Test
     void recordsFinishedCountAndDuration() {

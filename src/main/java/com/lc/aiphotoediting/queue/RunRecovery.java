@@ -46,6 +46,8 @@ public class RunRecovery implements SmartLifecycle {
     static final long INTERVAL_MS = 60_000;
     static final String LEADER_KEY = "lock:recovery";
     static final Duration LEADER_TTL = Duration.ofSeconds(90);
+    static final String REQUEUE_KEY_PREFIX = "recovery:requeue:";
+    static final Duration REQUEUE_TTL = Duration.ofMinutes(10);
 
     private static final int BATCH = 50;
 
@@ -223,12 +225,39 @@ public class RunRecovery implements SmartLifecycle {
         }
     }
 
+    /**
+     * 同一任务在窗口内只补投一次：轮询每 60 秒跑一次，worker 积压时反复 XADD
+     * 会让流无限增长并制造大量重复消息。投递失败则立刻释放标记，下一轮还能重试。
+     */
     private void enqueue(UUID runId) {
+        if (!claimRequeue(runId)) {
+            return;
+        }
         try {
             queue.enqueue(runId);
             log.info("重新投递任务 run={}", runId);
         } catch (RuntimeException exception) {
+            releaseRequeue(runId);
             log.warn("重新投递任务失败 run={}，下一轮重试", runId, exception);
+        }
+    }
+
+    private boolean claimRequeue(UUID runId) {
+        try {
+            Boolean claimed = redis.opsForValue().setIfAbsent(
+                    REQUEUE_KEY_PREFIX + runId, "1", REQUEUE_TTL);
+            return Boolean.TRUE.equals(claimed);
+        } catch (RuntimeException exception) {
+            log.warn("写入补投标记失败，跳过本轮 run={}", runId, exception);
+            return false;
+        }
+    }
+
+    private void releaseRequeue(UUID runId) {
+        try {
+            redis.delete(REQUEUE_KEY_PREFIX + runId);
+        } catch (RuntimeException exception) {
+            log.warn("释放补投标记失败 run={}，等待 TTL 过期", runId, exception);
         }
     }
 

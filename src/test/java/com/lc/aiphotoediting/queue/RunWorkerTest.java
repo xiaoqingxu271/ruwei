@@ -43,7 +43,7 @@ class RunWorkerTest {
     @BeforeEach
     void setUp() {
         QueueProperties properties = new QueueProperties(
-                true, true, STREAM, GROUP, "test-worker", 2000);
+                true, true, STREAM, GROUP, "test-worker", 2000, 10_000);
         worker = new RunWorker(redis, properties, executor);
     }
 

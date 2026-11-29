@@ -56,7 +56,7 @@ class RunRecoveryTest {
     @BeforeEach
     void setUp() {
         QueueProperties properties = new QueueProperties(
-                true, true, "retouch-test:runs", "workers", "test-worker", 2000);
+                true, true, "retouch-test:runs", "workers", "test-worker", 2000, 10_000);
         recovery = new RunRecovery(runs, service, queue, redis, properties, agentRecovery);
     }
 
@@ -85,6 +85,8 @@ class RunRecoveryTest {
         when(runs.findByStatusAndCreatedAtBefore(
                 eq(RunStatus.queued), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(queued));
+        when(values.setIfAbsent(eq(RunRecovery.REQUEUE_KEY_PREFIX + id),
+                anyString(), eq(RunRecovery.REQUEUE_TTL))).thenReturn(true);
 
         recovery.sweep();
 
@@ -116,10 +118,47 @@ class RunRecoveryTest {
         when(runs.findByStatusAndCreatedAtBefore(
                 eq(RunStatus.queued), any(Instant.class), any(Pageable.class)))
                 .thenReturn(List.of(queued));
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(eq(RunRecovery.REQUEUE_KEY_PREFIX + id),
+                anyString(), eq(RunRecovery.REQUEUE_TTL))).thenReturn(true);
 
         recovery.recoverOnce();
 
         verify(queue).enqueue(id);
+    }
+
+    @Test
+    void doesNotRequeueAgainWhileTheMarkerIsFresh() {
+        UUID id = UUID.randomUUID();
+        ToolRun queued = runWithId(id);
+        when(runs.findByStatusAndCreatedAtBefore(
+                eq(RunStatus.queued), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(queued));
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(eq(RunRecovery.REQUEUE_KEY_PREFIX + id),
+                anyString(), eq(RunRecovery.REQUEUE_TTL))).thenReturn(false);
+
+        recovery.recoverOnce();
+
+        verify(queue, never()).enqueue(any());
+    }
+
+    @Test
+    void retriesTheRequeueAfterAFailedEnqueue() {
+        UUID id = UUID.randomUUID();
+        ToolRun queued = runWithId(id);
+        when(runs.findByStatusAndCreatedAtBefore(
+                eq(RunStatus.queued), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(queued));
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(eq(RunRecovery.REQUEUE_KEY_PREFIX + id),
+                anyString(), eq(RunRecovery.REQUEUE_TTL))).thenReturn(true);
+        org.mockito.Mockito.doThrow(new com.lc.aiphotoediting.queue.QueueException("down"))
+                .when(queue).enqueue(id);
+
+        recovery.recoverOnce();
+
+        verify(redis).delete(RunRecovery.REQUEUE_KEY_PREFIX + id);
     }
 
     @Test
@@ -142,6 +181,9 @@ class RunRecoveryTest {
                 .thenReturn(List.of(running));
         when(redis.hasKey("lock:run:" + id)).thenReturn(false);
         when(service.recover(id, RunRecovery.MAX_RECOVERIES)).thenReturn(recovered);
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(eq(RunRecovery.REQUEUE_KEY_PREFIX + id),
+                anyString(), eq(RunRecovery.REQUEUE_TTL))).thenReturn(true);
 
         recovery.recoverOnce();
 

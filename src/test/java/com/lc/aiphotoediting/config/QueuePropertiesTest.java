@@ -25,6 +25,6 @@ class QueuePropertiesTest {
     }
 
     private static QueueProperties properties(String consumer) {
-        return new QueueProperties(true, true, "runs", "workers", consumer, 2000);
+        return new QueueProperties(true, true, "runs", "workers", consumer, 2000, 10_000);
     }
 }

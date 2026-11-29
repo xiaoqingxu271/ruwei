@@ -91,6 +91,8 @@ app:
     # 留空时按 hostname+pid 自动生成，保证多实例各自消费；显式配置优先
     consumer: ${QUEUE_CONSUMER:}
     block-ms: ${QUEUE_BLOCK_MS:2000}
+    # 流长度近似上限，避免长期运行后 Redis 内存无界增长
+    max-length: ${QUEUE_MAX_LENGTH:10000}
 
 springdoc:
   api-docs:

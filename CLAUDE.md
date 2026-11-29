@@ -66,7 +66,8 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 ### 队列与进度推送
 
 - 本地 Redis 5.0，启动与排查见 `docs/redis-setup.md`；Redis 未启动时应用仍可启动，但生成任务会返回 503。
-- 任务走 Redis Streams：流 `retouch:runs`、消费者组 `workers`，消息体只有 `run_id`。
+- 任务走 Redis Streams：流 `retouch:runs`、消费者组 `workers`，消息体只有 `run_id`；`XADD` 必须带 `MAXLEN ~`（`app.queue.max-length`，默认 10000），否则流会无界增长。
+- 补偿扫描补投前先写 `recovery:requeue:{id}`（TTL 10 分钟）去重，投递失败立即释放；不要让轮询每 60 秒对同一 `queued` 任务重复 `XADD`。
 - 消费者名未配置时按 hostname + pid 自动生成（容器/机器之间唯一）；同一主机多进程或需要固定名称时用 `QUEUE_CONSUMER` 覆盖。
 - 消费前先查 `tool_runs.status`，终态直接跳过；再用 `lock:run:{id}` 的带 token 租约防止并发重复执行：TTL 10 分钟、执行中每 2 分钟用 Lua 比对 token 续期，释放同样按 token 条件删除。不要退回固定值 `SET NX EX` + 无条件 `DEL`，否则长任务会被重复执行或误删他人的锁。
 - **ACK 只在确定已处理时发送**：`ToolRunExecutor.Outcome` 为 `BUSY`（锁被占用）或遇到临时异常时保留消息，交给 `XCLAIM` 重试，不能因锁占用把消息 ACK 掉。

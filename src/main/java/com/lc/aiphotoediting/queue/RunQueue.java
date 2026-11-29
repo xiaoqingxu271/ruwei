@@ -2,6 +2,7 @@ package com.lc.aiphotoediting.queue;
 
 import com.lc.aiphotoediting.config.QueueProperties;
 import com.lc.aiphotoediting.run.RunMetrics;
+import org.springframework.data.redis.connection.RedisStreamCommands.XAddOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -28,7 +29,9 @@ public class RunQueue {
         try {
             redis.opsForStream().add(
                     properties.resolvedStream(),
-                    Map.of("run_id", runId.toString()));
+                    Map.of("run_id", runId.toString()),
+                    XAddOptions.maxlen(properties.resolvedMaxLength())
+                            .approximateTrimming(true));
             metrics.enqueued();
         } catch (RuntimeException exception) {
             metrics.enqueueFailed();
