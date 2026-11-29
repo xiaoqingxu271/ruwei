@@ -224,5 +224,5 @@ docker compose --profile deploy --profile observability up -d
 ## 已知边界
 
 1. 可选 `observability` profile 已内置 Prometheus、Grafana 看板和基础告警；尚未接 Alertmanager/通知渠道，也没有长期存储与多副本高可用。
-2. 消费者名已按 hostname+pid 自动唯一，执行锁是带 token 的 10 分钟租约并在执行期间续期，可直接 `--scale app=3`（SSE 走 Redis Pub/Sub，任意实例都能推给订阅方）。剩余限制：`RunRecovery` 每个实例都会扫描，重复投递由执行幂等兜底，多实例时可考虑只让一个实例扫描。
+2. 可横向扩容：消费者名按 hostname+pid 自动唯一，执行锁是带 token 的 10 分钟租约并续期，补偿扫描通过 `lock:recovery` 选主，SSE 走 Redis Pub/Sub。注意所有实例共享同一 MySQL/Redis/MinIO，并预留长连接与模型内存。
 3. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

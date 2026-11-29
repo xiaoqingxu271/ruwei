@@ -193,7 +193,7 @@ app.image.agnes.api-key=你的 Key
 - 任务投递到 Redis Stream `retouch:runs`，消费者组 `workers`；消费前检查终态，并用 `lock:run:{id}` 的带 token 租约防止并发重复执行（执行中续期、按 token 条件释放）
 - 消息只在确定已处理（执行完成、已终态、任务不存在）后 ACK；锁被其他 worker 持有或临时故障时保留消息，等待重新认领
 - 未 ACK 的旧消息在 60 秒后通过 `XPENDING` + `XCLAIM` 认领（兼容 Redis 5，无 `XAUTOCLAIM`）
-- 断点恢复：启动时与每 60 秒扫描一次——`queued` 超过 30 秒重新投递；`running` 超过 15 分钟且执行锁已消失时放回 `queued` 再投递；同一任务最多恢复 3 次，超过直接标记失败并给出中文原因
+- 断点恢复：启动时与每 60 秒扫描一次——`queued` 超过 30 秒重新投递；`running` 超过 15 分钟且执行锁已消失时放回 `queued` 再投递；同一任务最多恢复 3 次，超过直接标记失败并给出中文原因；多实例通过 `lock:recovery` 租约选主，只有一个实例扫描
 - 进度事件发到 Redis 频道 `run:{id}`，SSE 每 15 秒发送一次心跳注释，单个连接最长 10 分钟
 - Mock 模式下不需要任何外部 Key：提交提示词后四宫格会依次出现候选图
 
@@ -327,4 +327,4 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 取消计划时撤销已排队任务；重复回调不重复执行
 - [x] Agent 质量评测（工具序列 + alpha IoU / MAE / PSNR / contain）
 
-教程第 1–10 章已完成。后续可选加固：Prometheus/Grafana 看板、镜像推送与 CD、`RunRecovery` 多实例时只让一个实例扫描。
+教程第 1–10 章已完成，并补齐多实例消费者/执行锁/补偿选主、GHCR 发布与监控看板。后续可选：Alertmanager 通知渠道、长期指标存储、全自动 CD。

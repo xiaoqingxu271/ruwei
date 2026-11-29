@@ -12,12 +12,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -40,6 +45,9 @@ class RunRecoveryTest {
     @Mock
     private StringRedisTemplate redis;
 
+    @Mock
+    private ValueOperations<String, String> values;
+
     private RunRecovery recovery;
 
     @BeforeEach
@@ -47,6 +55,55 @@ class RunRecoveryTest {
         QueueProperties properties = new QueueProperties(
                 true, true, "retouch-test:runs", "workers", "test-worker", 2000);
         recovery = new RunRecovery(runs, service, queue, redis, properties);
+    }
+
+    @Test
+    void onlyTheLeaseHolderScans() {
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(
+                eq(RunRecovery.LEADER_KEY), anyString(), eq(RunRecovery.LEADER_TTL)))
+                .thenReturn(false);
+        when(redis.execute(any(RedisScript.class), anyList(), any(Object[].class)))
+                .thenReturn(0L);
+
+        recovery.sweep();
+
+        verifyNoInteractions(runs, service, queue);
+    }
+
+    @Test
+    void scansAfterAcquiringTheLease() {
+        UUID id = UUID.randomUUID();
+        ToolRun queued = runWithId(id);
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(
+                eq(RunRecovery.LEADER_KEY), anyString(), eq(RunRecovery.LEADER_TTL)))
+                .thenReturn(true);
+        when(runs.findByStatusAndCreatedAtBefore(
+                eq(RunStatus.queued), any(Instant.class), any(Pageable.class)))
+                .thenReturn(List.of(queued));
+
+        recovery.sweep();
+
+        verify(queue).enqueue(id);
+    }
+
+    @Test
+    void stopReleasesTheLeaseForFastFailover() {
+        when(redis.opsForValue()).thenReturn(values);
+        when(values.setIfAbsent(
+                eq(RunRecovery.LEADER_KEY), anyString(), eq(RunRecovery.LEADER_TTL)))
+                .thenReturn(true);
+        when(redis.execute(any(RedisScript.class), anyList(), any(Object[].class)))
+                .thenReturn(1L);
+        recovery.sweep();
+
+        recovery.stop();
+
+        verify(redis).execute(
+                argThat(script -> script.getScriptAsString().contains("del")),
+                eq(List.of(RunRecovery.LEADER_KEY)),
+                anyString());
     }
 
     @Test

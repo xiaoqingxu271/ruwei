@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -30,6 +32,9 @@ import java.util.concurrent.TimeUnit;
  * </ul>
  *
  * 重复投递本身是安全的：{@link com.lc.aiphotoediting.tool.ToolRunExecutor} 按终态与执行锁去重。
+ *
+ * <p>多实例部署时用 Redis 租约 {@code lock:recovery} 选主：只有持有租约的实例扫描，
+ * 每轮续期 90 秒；持有者退出后租约过期，其他实例自动接管。
  */
 @Component
 public class RunRecovery implements SmartLifecycle {
@@ -38,17 +43,32 @@ public class RunRecovery implements SmartLifecycle {
     static final int RUNNING_STALE_MINUTES = 15;
     static final int MAX_RECOVERIES = 3;
     static final long INTERVAL_MS = 60_000;
+    static final String LEADER_KEY = "lock:recovery";
+    static final Duration LEADER_TTL = Duration.ofSeconds(90);
+
     private static final int BATCH = 50;
 
     private static final Logger log = LoggerFactory.getLogger(RunRecovery.class);
+
+    private static final RedisScript<Long> RENEW_LEADER_SCRIPT = new DefaultRedisScript<>(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then "
+                    + "return redis.call('expire', KEYS[1], ARGV[2]) else return 0 end",
+            Long.class);
+
+    private static final RedisScript<Long> RELEASE_LEADER_SCRIPT = new DefaultRedisScript<>(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then "
+                    + "return redis.call('del', KEYS[1]) else return 0 end",
+            Long.class);
 
     private final ToolRunRepository runs;
     private final ToolRunService service;
     private final RunQueue queue;
     private final StringRedisTemplate redis;
     private final QueueProperties properties;
+    private final String leaderToken = UUID.randomUUID().toString();
 
     private volatile boolean running;
+    private volatile boolean leader;
     private Thread thread;
 
     public RunRecovery(ToolRunRepository runs, ToolRunService service, RunQueue queue,
@@ -76,6 +96,7 @@ public class RunRecovery implements SmartLifecycle {
         if (thread != null) {
             thread.interrupt();
         }
+        releaseLeadership();
     }
 
     @Override
@@ -86,7 +107,7 @@ public class RunRecovery implements SmartLifecycle {
     private void loop() {
         while (running) {
             try {
-                recoverOnce();
+                sweep();
             } catch (RuntimeException exception) {
                 if (!running) {
                     break;
@@ -97,11 +118,58 @@ public class RunRecovery implements SmartLifecycle {
         }
     }
 
-    /** 启动后立即执行一次，之后每分钟一次；包级可见以便测试。 */
+    /** 每轮先争取扫描租约，只有 leader 执行补偿；包级可见以便测试。 */
+    void sweep() {
+        boolean held = acquireOrRenewLeadership();
+        if (held != leader) {
+            if (held) {
+                log.info("本实例负责任务补偿扫描");
+            } else {
+                log.info("任务补偿扫描已由其他实例接管");
+            }
+            leader = held;
+        }
+        if (held) {
+            recoverOnce();
+        }
+    }
+
+    /** 实际补偿扫描；包级可见以便测试。 */
     void recoverOnce() {
         Instant now = Instant.now();
         requeueStaleQueued(now);
         recoverAbandonedRunning(now);
+    }
+
+    private boolean acquireOrRenewLeadership() {
+        try {
+            Boolean acquired = redis.opsForValue()
+                    .setIfAbsent(LEADER_KEY, leaderToken, LEADER_TTL);
+            if (Boolean.TRUE.equals(acquired)) {
+                return true;
+            }
+            Long renewed = redis.execute(
+                    RENEW_LEADER_SCRIPT, List.of(LEADER_KEY),
+                    leaderToken, String.valueOf(LEADER_TTL.toSeconds()));
+            return renewed != null && renewed > 0;
+        } catch (RuntimeException exception) {
+            // Redis 不可用时无法保证唯一扫描，跳过本轮；恢复后自动重新竞争
+            log.warn("获取任务补偿租约失败，跳过本轮", exception);
+            return false;
+        }
+    }
+
+    private void releaseLeadership() {
+        if (!leader) {
+            return;
+        }
+        try {
+            redis.execute(RELEASE_LEADER_SCRIPT, List.of(LEADER_KEY), leaderToken);
+        } catch (RuntimeException exception) {
+            log.warn("释放任务补偿租约失败，等待 TTL 过期", exception);
+        } finally {
+            leader = false;
+        }
     }
 
     private void requeueStaleQueued(Instant now) {
