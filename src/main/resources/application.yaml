@@ -76,6 +76,9 @@ app:
     model-path: ${U2NET_MODEL:models/u2net.onnx}
     fallback-model-path: ${U2NET_FALLBACK_MODEL:models/u2netp.onnx}
     threads: ${MATTING_THREADS:0}
+  export:
+    # 导出打包在内存里完成；超过上限直接拒绝，避免大素材把进程打爆
+    max-bytes: ${EXPORT_MAX_BYTES:67108864}
   # 防滥用阈值；按实际容量和模型额度调整
   limits:
     enabled: ${LIMITS_ENABLED:true}

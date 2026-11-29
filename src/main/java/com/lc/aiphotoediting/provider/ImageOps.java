@@ -14,7 +14,17 @@ import java.util.Base64;
  */
 final class ImageOps {
 
+    /**
+     * 放大后的像素上限：一张 ARGB 图约 4 字节/像素，60M 像素已接近 240 MB，
+     * 再叠加解码副本和编码缓冲，超过后很容易在容器里 OOM。
+     */
+    static final long MAX_UPSCALE_PIXELS = 60_000_000L;
+
     private ImageOps() {
+    }
+
+    static boolean upscaleFits(int width, int height, int scale) {
+        return (long) width * height * scale * scale <= MAX_UPSCALE_PIXELS;
     }
 
     /**

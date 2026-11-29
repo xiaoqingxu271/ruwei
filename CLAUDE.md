@@ -98,6 +98,11 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - HTTPS 用 `docker-compose.tls.yml` 叠加，强制 `COOKIE_SECURE=true` 并启用 HSTS；证书放 gitignore 的 `deploy/certs/`。
 - HTTPS 下图片必须与页面同源：走 Nginx `/retouch/` 代理 MinIO，`S3_PUBLIC_ENDPOINT_TLS` 用证书域名；转发 MinIO 时必须保留原始 Host，否则签名校验失败。
 
+### 内存上限
+
+- 导出打包在内存完成：读取素材必须边读边计数（`app.export.max-bytes`，默认 64 MB），画布导出前先按 4000 万像素拒绝；不要用 `readAllBytes` 或省略上限。
+- 放大后的像素上限由 `ImageOps.upscaleFits` 统一判断（6000 万），两个 Provider 都要走它；不要各自写死更大的阈值。
+
 ### 可观测性
 
 - Actuator 只暴露 `health,prometheus`；公开健康端点 `show-details: never`，Nginx 只放行 `/actuator/health`，其余 `/actuator/*` 返回 404。

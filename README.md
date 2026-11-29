@@ -262,6 +262,8 @@ app.image.agnes.api-key=你的 Key
 - 选区遮罩与 `revision` 对规划模型隐藏，由界面在发送时携带；导出与拍平共用 `CanvasRenderer`，`includeText=false` 时不把文字烘进主体
 - 导出请求 `{asset_ids}` 为空时用 Java2D 合成当前画布（PNG）；否则按顺序打包会话内素材。文件名走 `Content-Disposition`，zip 内含 `manifest.json`（标题、会话、条目尺寸与比例）
 - 会话内指定素材导出时，越权或不在图片墙中的素材返回 422「素材不在该会话中」
+- 导出在内存里打包有上限：素材原始字节合计 64 MB（`EXPORT_MAX_BYTES`）、画布不超过 4000 万像素，超限返回 422「导出内容过大，请分批导出」，避免大素材把进程打爆
+- 放大后的像素上限 6000 万（约 240 MB ARGB），超出返回可读原因；12MP 原图可放大 2 倍，4 倍仅适用于小图
 
 ## Agent 对话
 
@@ -294,7 +296,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 
 - 默认 profile：`dev`，数据源在 `application-dev.yaml`
 - 测试 profile：`test`，数据源在 `src/test/resources/application-test.yaml`
-- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`QUEUE_RECOVERY_ENABLED`、`QUEUE_MAX_LENGTH`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`、`LIMITS_ENABLED`、`LOGIN_LIMIT_PER_5M`、`REGISTER_LIMIT_PER_HOUR`、`RUNS_LIMIT_PER_HOUR`、`MAX_ACTIVE_RUNS`
+- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`QUEUE_RECOVERY_ENABLED`、`QUEUE_MAX_LENGTH`、`EXPORT_MAX_BYTES`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`、`LIMITS_ENABLED`、`LOGIN_LIMIT_PER_5M`、`REGISTER_LIMIT_PER_HOUR`、`RUNS_LIMIT_PER_HOUR`、`MAX_ACTIVE_RUNS`
 
 ## 当前范围
 

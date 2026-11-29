@@ -114,7 +114,7 @@ public class AgnesImageProvider implements ImageProvider {
         java.awt.image.BufferedImage source = ImageOps.decode(image);
         int width = source.getWidth() * scale;
         int height = source.getHeight() * scale;
-        if ((long) width * height > 200_000_000L) {
+        if (!ImageOps.upscaleFits(source.getWidth(), source.getHeight(), scale)) {
             throw new ProviderException("放大后像素总量过大");
         }
 

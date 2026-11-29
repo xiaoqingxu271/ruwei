@@ -6,6 +6,7 @@ import com.lc.aiphotoediting.canvas.LayerDocument;
 import com.lc.aiphotoediting.session.dto.ExportIn;
 import com.lc.aiphotoediting.storage.StorageException;
 import com.lc.aiphotoediting.storage.StorageService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -35,17 +36,23 @@ public class ExportService {
     private static final DateTimeFormatter DAY =
             DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneOffset.UTC);
 
+    /** 画布导出前先按像素量拒绝，避免在合成阶段就分配数百 MB。 */
+    private static final long MAX_CANVAS_PIXELS = 40_000_000L;
+
     private final SessionService sessions;
     private final CanvasRenderer renderer;
     private final StorageService storage;
     private final ObjectMapper objectMapper;
+    private final long maxBytes;
 
     public ExportService(SessionService sessions, CanvasRenderer renderer,
-                         StorageService storage, ObjectMapper objectMapper) {
+                         StorageService storage, ObjectMapper objectMapper,
+                         @Value("${app.export.max-bytes:67108864}") long maxBytes) {
         this.sessions = sessions;
         this.renderer = renderer;
         this.storage = storage;
         this.objectMapper = objectMapper;
+        this.maxBytes = maxBytes;
     }
 
     @Transactional(readOnly = true)
@@ -60,11 +67,19 @@ public class ExportService {
         List<Map<String, Object>> items = new ArrayList<>();
         if (input.assetIds().isEmpty()) {
             LayerDocument document = sessions.document(userId, sessionId);
+            if ((long) document.width() * document.height() > MAX_CANVAS_PIXELS) {
+                throw new ExportRejectedException("画布过大，无法导出 PNG");
+            }
             String file = "images/01-canvas.png";
-            files.put(file, renderer.render(userId, document));
+            byte[] rendered = renderer.render(userId, document);
+            if (rendered.length > maxBytes) {
+                throw new ExportRejectedException("导出内容过大，请分批导出");
+            }
+            files.put(file, rendered);
             items.add(item(file, "canvas", document.width(), document.height(), null));
         } else {
             int index = 1;
+            long total = 0;
             for (UUID assetId : input.assetIds()) {
                 Asset asset = wall.get(assetId);
                 if (asset == null) {
@@ -74,7 +89,9 @@ public class ExportService {
                         index++, asset.getKind(),
                         asset.getId().toString().substring(0, 8),
                         extension(asset));
-                files.put(file, read(asset));
+                byte[] data = read(asset, maxBytes - total);
+                total += data.length;
+                files.put(file, data);
                 items.add(item(file, asset.getKind().name(),
                         asset.getWidth(), asset.getHeight(), assetId));
             }
@@ -103,9 +120,22 @@ public class ExportService {
         return item;
     }
 
-    private byte[] read(Asset asset) {
+    /**
+     * 边读边计数，超过剩余额度立即中止；不要用 readAllBytes，否则单个超大对象
+     * 就能在检查前把内存打满。
+     */
+    private byte[] read(Asset asset, long remaining) {
         try (InputStream input = storage.get(asset.getStorageKey())) {
-            return input.readAllBytes();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                if (out.size() + (long) read > remaining) {
+                    throw new ExportRejectedException("导出内容过大，请分批导出");
+                }
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
         } catch (IOException exception) {
             throw new StorageException("读取素材失败", exception);
         }
