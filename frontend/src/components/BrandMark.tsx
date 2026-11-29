@@ -1,25 +1,24 @@
 import type { ReactNode } from 'react'
 
 const GLYPH_SIZE = {
-  sm: 'size-7 rounded-[9px]',
-  md: 'size-9 rounded-[11px]',
+  sm: 'size-7 rounded-[8px]',
+  md: 'size-9 rounded-[10px]',
   lg: 'size-14 rounded-[16px]',
 } as const
 
-/** 品牌标识：中性灰方块 + 白色图层符号，落地页、登录页与工作台共用一处。 */
 export default function BrandMark({
   size = 'md',
   className = '',
   children,
 }: {
-  size?: keyof typeof GLYPH_SIZE
+  size?: 'sm' | 'md' | 'lg'
   className?: string
   children?: ReactNode
 }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <span
-        className={`grid shrink-0 place-items-center border border-white/12 bg-[#232629] text-[#f2f3f4] ${GLYPH_SIZE[size]}`}
+        className={`bg-primary grid shrink-0 place-items-center text-[#15180f] shadow-[0_8px_24px_-12px_rgb(207_242_117/0.45)] ${GLYPH_SIZE[size]}`}
         aria-hidden
       >
         <svg viewBox="0 0 24 24" fill="none" className="size-[58%]">

@@ -17,6 +17,8 @@ export default function Button({
   block,
   progress = null,
   className,
+  'aria-haspopup': ariaHasPopup,
+  'aria-expanded': ariaExpanded,
 }: ButtonLook & {
   children: ReactNode
   onClick: () => void
@@ -24,6 +26,8 @@ export default function Button({
   disabled?: boolean
   progress?: number | null
   className?: string
+  'aria-haspopup'?: 'menu' | 'dialog' | 'listbox' | 'tree' | 'grid' | boolean
+  'aria-expanded'?: boolean
 }) {
   const running = progress !== null
   const filled = Math.max(0, Math.min(100, progress ?? 0))
@@ -36,6 +40,8 @@ export default function Button({
       title={title}
       aria-label={variant === 'icon' && title ? title : undefined}
       aria-pressed={active}
+      aria-haspopup={ariaHasPopup}
+      aria-expanded={ariaExpanded}
       aria-busy={running || undefined}
       className={[buttonClass({ variant, size, active: active || running, block }), className]
         .filter(Boolean)

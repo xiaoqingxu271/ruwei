@@ -11,23 +11,21 @@
   --text-sm: 0.9375rem;
   --text-sm--line-height: 1.375rem;
 
-  /* 中性石墨主题：不加色相的近黑底 + 中性灰面板，
-     交互色只用一层很浅的灰白，避免蓝紫渐变带来的「AI 味」 */
-  --color-ink: #f0f1f2;
-  --color-muted: #a4a8ad;
-  --color-faint: #8b9096;
+  /* 石墨工作台 + 青柠识别色：界面保持安静，色彩主要由作品承担 */
+  --color-ink: #f1f3ee;
+  --color-muted: #a9aea5;
+  --color-faint: #91978c;
   --color-line: rgb(255 255 255 / 0.09);
   --color-line-strong: rgb(255 255 255 / 0.18);
-  --color-paper: #16181a;
-  --color-canvas: #0f1012;
+  --color-paper: #171916;
+  --color-canvas: #0f110f;
   --color-soft: rgb(255 255 255 / 0.05);
-  --color-dark: #08090a;
+  --color-dark: #080a08;
 
-  /* brand 保留为功能色（焦点、选中、链接），但压到接近中性 */
-  --color-brand: #a9b2ba;
-  --color-brand-strong: #dfe4e8;
-  --color-brand-soft: rgb(255 255 255 / 0.07);
-  --color-accent: #c9ced3;
+  --color-brand: #cff275;
+  --color-brand-strong: #e1fa9d;
+  --color-brand-soft: rgb(207 242 117 / 0.09);
+  --color-accent: #cff275;
 
   --color-danger: #df8585;
   --color-success: #69a887;
@@ -132,7 +130,13 @@
   }
 
   ::selection {
-    background: rgb(255 255 255 / 0.22);
+    background: rgb(207 242 117 / 0.28);
+    color: #f7faef;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-brand);
   }
 
   ::-webkit-scrollbar {
@@ -233,18 +237,18 @@
   }
 }
 
-/* 主按钮：中性浅灰底 + 深色字，需要搭配 text-[#0d0f11] 使用 */
+/* 主按钮：青柠识别色 + 深色字 */
 @utility bg-primary {
-  background-color: #e8eaec;
+  background-color: #cff275;
 }
 
 /* 面板：实心中性灰，去掉半透明与模糊，避免玻璃拟态的「AI 味」 */
 @utility glass {
-  background-color: #15171a;
+  background-color: #171916;
   border: 1px solid rgb(255 255 255 / 0.07);
 }
 
 @utility glass-strong {
-  background-color: #181a1d;
+  background-color: #1b1e1a;
   border: 1px solid rgb(255 255 255 / 0.09);
 }

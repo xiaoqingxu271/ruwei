@@ -1,132 +1,93 @@
-import { useRef, useState } from 'react'
+import { ArrowDown, ArrowUpRight } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
-import { EditorWindow, ResultWindow } from './HeroShowcase'
-import PromptComposer from './PromptComposer'
+import { SHOWCASE_CASES } from '@/lib/showcase'
 
-const SCENARIOS = [
-  {
-    label: '商品主图',
-    prompt: '把这件商品放在纯白背景上，居中构图，柔和顶光，边缘干净，输出 1:1 主图。',
-  },
-  {
-    label: '场景氛围图',
-    prompt: '把商品放到温暖的木质桌面场景，侧逆光、浅景深，保留商品原有材质与颜色。',
-  },
-  {
-    label: '模特上身',
-    prompt: '生成模特手持该商品的半身展示图，简洁室内背景、自然光，商品细节清晰可辨。',
-  },
-  {
-    label: '促销海报',
-    prompt: '做一张大促海报：主标题「新品首发」，副标题「限时 8 折」，突出商品，右侧留出文字区。',
-  },
-  {
-    label: '多尺寸物料',
-    prompt: '基于这张商品图输出一套投放物料，包含 1:1、4:5、9:16 三个尺寸，主体不被裁切。',
-  },
-]
-
-const FACTS = ['无需设计经验', '支持 JPG / PNG / WebP', '1:1 / 4:5 / 9:16 一次导出']
-
-export default function LandingHero({
-  initialPrompt,
-  submitLabel,
-  onStart,
-}: {
-  initialPrompt: string
-  submitLabel: string
-  onStart: (prompt: string) => void
-}) {
-  const [prompt, setPrompt] = useState(initialPrompt)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-
-  const pick = (text: string) => {
-    setPrompt(text)
-    inputRef.current?.focus()
-  }
+export default function LandingHero({ entry }: { entry: { label: string; to: string } }) {
+  const [activeId, setActiveId] = useState('watch')
+  const comparisons = SHOWCASE_CASES.filter((item) => item.original)
+  const active = comparisons.find((item) => item.id === activeId) ?? comparisons[0]
 
   return (
-    <section className="relative isolate overflow-hidden pt-20 pb-10 sm:pt-24">
-      {/* 左右悬浮窗口：宽屏出现，窄屏让位给标题与输入框 */}
-      <div
-        className="animate-rise pointer-events-none absolute top-[126px] left-2 hidden origin-top-left scale-[0.72] opacity-95 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[122px] min-[1700px]:left-[6%] min-[1700px]:scale-100"
-        style={{ animationDelay: '300ms' }}
-      >
-        <EditorWindow />
-      </div>
-      <div
-        className="animate-rise pointer-events-none absolute top-[122px] right-2 hidden origin-top-right scale-[0.72] opacity-95 min-[1360px]:block min-[1500px]:scale-[0.82] min-[1700px]:top-[118px] min-[1700px]:right-[6%] min-[1700px]:scale-100"
-        style={{ animationDelay: '380ms' }}
-      >
-        <ResultWindow />
-      </div>
+    <section className="relative isolate min-h-[100dvh] overflow-hidden bg-[#111310]">
+      <img
+        key={active.id}
+        src={active.image}
+        alt={`${active.title} AI 演示场景`}
+        width={1200}
+        height={900}
+        loading="eager"
+        fetchPriority="high"
+        className="animate-fade-in absolute inset-0 -z-20 size-full object-cover object-center"
+      />
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(7_9_7/0.82)_0%,rgb(7_9_7/0.38)_58%,rgb(7_9_7/0.16)_100%)]" />
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(7_9_7/0.36)_0%,transparent_35%,rgb(7_9_7/0.72)_100%)]" />
 
-      <div className="relative mx-auto max-w-[860px] px-6 text-center">
-        <p
-          className="glass text-muted animate-rise inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px]"
-          style={{ animationDelay: '40ms' }}
-        >
-          <span className="bg-muted size-1.5 rounded-full" aria-hidden />
-          面向电商运营与内容创作者
-        </p>
+      <div className="mx-auto flex min-h-[100dvh] max-w-[1440px] items-center px-5 pt-28 pb-10 sm:px-8 lg:px-12 lg:pt-32 lg:pb-24">
+        <div className="w-full">
+          <div className="max-w-[880px]">
+            <h1 className="text-[48px] leading-[1.06] font-semibold tracking-[-0.055em] text-white text-balance sm:text-[68px] lg:text-[82px] xl:text-[92px]">
+              <span className="block">让每一件商品，</span>
+              <span className="mt-1 block">都有自己的大片。</span>
+            </h1>
+            <p className="mt-6 max-w-[480px] text-[15px] leading-relaxed text-white/70 sm:text-[17px]">
+              AI 商品图创作与精修，从场景生成、局部编辑到多尺寸交付。
+            </p>
 
-        <h1
-          className="text-ink animate-rise mt-6 text-[38px] leading-[1.14] font-bold tracking-tight text-balance sm:text-[44px] min-[1500px]:text-[54px] min-[1700px]:text-[60px]"
-          style={{ animationDelay: '120ms' }}
-        >
-          一句话，交付
-          <span className="bg-primary mx-1.5 inline-block rounded-[12px] px-2 py-0.5 whitespace-nowrap text-[#0d0f11]">
-            可上架
-          </span>
-          的商品物料
-        </h1>
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <Link
+                to={entry.to}
+                className="bg-primary inline-flex items-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold whitespace-nowrap text-[#15180f] transition-all duration-150 hover:bg-[#e8ffa5] active:scale-[0.98]"
+              >
+                {entry.label}
+                <ArrowUpRight className="size-4" strokeWidth={1.9} />
+              </Link>
+              <a
+                href="#cases"
+                className="inline-flex items-center gap-2 border-b border-white/30 py-2 text-[14px] font-medium text-white/80 transition-colors hover:border-white hover:text-white"
+              >
+                查看案例
+                <ArrowDown className="size-4" strokeWidth={1.7} />
+              </a>
+            </div>
+          </div>
 
-        <p
-          className="text-muted animate-rise mx-auto mt-5 max-w-[640px] text-[15px] leading-relaxed"
-          style={{ animationDelay: '200ms' }}
-        >
-          描述需求即可从零生成，也可上传商品图继续编辑。抠图、换背景、局部精修、扩图、图层拆分与多尺寸导出，全部由智能体自动编排。
-        </p>
-
-        <div className="animate-rise mx-auto mt-7 max-w-[780px]" style={{ animationDelay: '280ms' }}>
-          <PromptComposer
-            value={prompt}
-            onChange={setPrompt}
-            onSubmit={() => onStart(prompt)}
-            onAttach={() => onStart(prompt)}
-            submitLabel={submitLabel}
-            placeholder="描述你想要的商品图，例：把这双跑鞋放到清晨的城市街道，侧逆光，输出 1:1 主图与 9:16 竖版…"
-            inputRef={inputRef}
-          />
+          <div className="mt-12 flex gap-3 lg:absolute lg:right-12 lg:bottom-12 lg:mt-0 lg:w-[280px] lg:flex-col lg:gap-2" aria-label="切换首屏案例">
+            {comparisons.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveId(item.id)}
+                aria-pressed={item.id === active.id}
+                className={`group flex min-w-0 items-center gap-2.5 text-left transition-all lg:gap-4 lg:border-t lg:py-3 ${
+                  item.id === active.id
+                    ? 'text-white lg:border-white/70'
+                    : 'text-white/55 hover:text-white lg:border-white/20'
+                }`}
+              >
+                <span className="hidden w-5 shrink-0 text-[11px] tabular-nums lg:block">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <span className={`block w-[82px] shrink-0 overflow-hidden rounded-[9px] border transition-colors sm:w-[96px] lg:w-[64px] ${
+                  item.id === active.id ? 'border-brand' : 'border-white/20 group-hover:border-white/50'
+                }`}>
+                  <img
+                    src={item.image}
+                    alt=""
+                    width={1200}
+                    height={900}
+                    className="aspect-[16/10] w-full object-cover lg:aspect-square"
+                  />
+                </span>
+                <span className="hidden min-w-0 lg:block">
+                  <span className="block truncate text-[13px] font-medium">{item.title}</span>
+                  <span className="mt-0.5 block text-[11px] text-white/45">{item.category}</span>
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
-
-        <div
-          className="animate-rise mt-5 flex flex-wrap justify-center gap-2"
-          style={{ animationDelay: '360ms' }}
-        >
-          {SCENARIOS.map((scenario) => (
-            <button
-              key={scenario.label}
-              type="button"
-              onClick={() => pick(scenario.prompt)}
-              className="glass text-muted hover:border-line-strong hover:text-ink rounded-full px-3.5 py-1.5 text-[13px] transition-colors"
-            >
-              {scenario.label}
-            </button>
-          ))}
-        </div>
-
-        <ul
-          className="text-faint animate-rise mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px]"
-          style={{ animationDelay: '440ms' }}
-        >
-          {FACTS.map((fact) => (
-            <li key={fact} className="flex items-center gap-1.5">
-              <span className="bg-success size-1.5 rounded-full" aria-hidden />
-              {fact}
-            </li>
-          ))}
-        </ul>
       </div>
     </section>
   )

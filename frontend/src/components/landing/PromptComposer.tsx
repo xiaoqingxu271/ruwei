@@ -1,43 +1,6 @@
-import type { RefObject } from 'react'
+import { ArrowUpRight, Upload } from 'lucide-react'
+import { useId, type RefObject } from 'react'
 
-function AttachIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path
-        d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M4.5 15.5v2.7A1.8 1.8 0 0 0 6.3 20h11.4a1.8 1.8 0 0 0 1.8-1.8v-2.7"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function SubmitIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path
-        d="M5 12h13M13 6.5l5.5 5.5L13 17.5"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-/**
- * 需求输入面板：受控组件，只负责采集与提交，不关心提交后去哪。
- * Enter 提交、Shift + Enter 换行，与主流对话式产品保持一致。
- */
 export default function PromptComposer({
   value,
   onChange,
@@ -55,53 +18,54 @@ export default function PromptComposer({
   placeholder: string
   inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
+  const inputId = useId()
+
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit()
       }}
-      className="border-line-strong bg-paper shadow-card relative rounded-[20px] border p-2.5"
+      className="focus-within:border-brand/70 relative rounded-[18px] border border-white/20 bg-[#171916]/90 p-3 shadow-[0_28px_80px_-24px_rgb(0_0_0/0.85)] backdrop-blur-xl transition-colors"
     >
-      <div>
-        <textarea
-          ref={inputRef}
-          rows={2}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault()
-              onSubmit()
-            }
-          }}
-          placeholder={placeholder}
-          aria-label="描述你想要的商品物料"
-          className="text-ink placeholder:text-faint w-full resize-none bg-transparent px-4 pt-3 pb-1 text-[15px] leading-relaxed outline-none"
-        />
+      <label htmlFor={inputId} className="text-muted mb-1 block px-2 pt-1 text-[13px] font-medium">
+        描述你的商品画面
+      </label>
+      <textarea
+        id={inputId}
+        ref={inputRef}
+        rows={3}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            onSubmit()
+          }
+        }}
+        placeholder={placeholder}
+        className="text-ink placeholder:text-faint caret-brand w-full resize-none bg-transparent px-2 pt-2 pb-3 text-[15px] leading-relaxed outline-none"
+      />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-0.5">
+        <button
+          type="button"
+          onClick={onAttach}
+          className="border-line text-muted hover:border-line-strong hover:text-ink flex items-center gap-2 rounded-[10px] border bg-white/[0.025] px-3 py-2 text-[13px] font-medium transition-colors"
+        >
+          <Upload className="size-4" strokeWidth={1.8} />
+          上传商品图
+        </button>
+
+        <div className="ml-auto flex items-center gap-4">
+          <span className="text-faint hidden text-[12px] xl:block">Enter 发送 · Shift + Enter 换行</span>
           <button
-            type="button"
-            onClick={onAttach}
-            className="border-line text-muted hover:border-line-strong hover:text-ink flex items-center gap-2 rounded-[10px] border bg-white/[0.03] px-3.5 py-2 text-[13px] font-medium transition-colors"
+            type="submit"
+            className="bg-primary flex items-center gap-2 rounded-[10px] px-5 py-2.5 text-sm font-semibold whitespace-nowrap text-[#15180f] transition-all duration-150 hover:bg-[#e8ffa5] active:scale-[0.98]"
           >
-            <AttachIcon />
-            上传商品图
+            {submitLabel}
+            <ArrowUpRight className="size-4" strokeWidth={1.9} />
           </button>
-
-          <div className="flex items-center gap-4">
-            <span className="text-faint hidden text-xs sm:block">
-              Enter 发送 · Shift + Enter 换行
-            </span>
-            <button
-              type="submit"
-              className="bg-primary flex items-center gap-2 rounded-[10px] px-5 py-2.5 text-sm font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.98]"
-            >
-              {submitLabel}
-              <SubmitIcon />
-            </button>
-          </div>
         </div>
       </div>
     </form>
