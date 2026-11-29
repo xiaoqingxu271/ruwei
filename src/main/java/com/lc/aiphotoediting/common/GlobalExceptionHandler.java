@@ -11,6 +11,7 @@ import com.lc.aiphotoediting.asset.ImageRejectedException;
 import com.lc.aiphotoediting.auth.InvalidCredentialsException;
 import com.lc.aiphotoediting.auth.UsernameTakenException;
 import com.lc.aiphotoediting.canvas.CanvasToolException;
+import com.lc.aiphotoediting.common.TooManyRequestsException;
 import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.session.CannotRedoException;
@@ -46,6 +47,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UsernameTakenException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse usernameTaken(UsernameTakenException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ErrorResponse tooManyRequests(TooManyRequestsException exception) {
         return new ErrorResponse(exception.getMessage());
     }
 

@@ -114,6 +114,14 @@ CI：`.github/workflows/ci.yml` 跑后端测试（MySQL/Redis/MinIO）、前端�
 - 错误体：`{"detail":"中文提示"}`
 - 会话：JWT 放在 HttpOnly Cookie `session` 中，`SameSite=Lax`，开发环境不启用 `Secure`
 
+## 限流与配额
+
+- 固定窗口计数存在 Redis（`INCR` + 首次 `PEXPIRE` 在同一段 Lua 里），Redis 故障时放行并告警，不因计数设施故障拖垮登录或已提交任务
+- 注册按客户端 IP 每小时 `REGISTER_LIMIT_PER_HOUR` 次（默认 10）；登录按 IP 每 5 分钟 `LOGIN_LIMIT_PER_5M` 次（默认 10）
+- 异步生成/编辑按用户限制：排队 + 执行中任务数不超过 `MAX_ACTIVE_RUNS`（默认 8），每小时提交不超过 `RUNS_LIMIT_PER_HOUR`（默认 60）
+- 超限统一返回 `429` 与 `{"detail":"中文提示"}`；`LIMITS_ENABLED=false` 可整体关闭（仅建议测试或受信环境）
+- 客户端地址优先取 Nginx 写入的 `X-Real-IP`，其次 `X-Forwarded-For` 首项，最后回退 `remoteAddr`
+
 ## 素材接口
 
 以下接口都需要登录（携带 `session` Cookie）。
@@ -281,7 +289,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 
 - 默认 profile：`dev`，数据源在 `application-dev.yaml`
 - 测试 profile：`test`，数据源在 `src/test/resources/application-test.yaml`
-- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`QUEUE_RECOVERY_ENABLED`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`
+- 生产环境通过环境变量覆盖：`DB_USERNAME`、`DB_PASSWORD`、`JWT_SECRET`、`COOKIE_SECURE`、`APP_ENV`、`IMAGE_PROVIDER`、`IMAGE_MOCK_DELAY_MS`、`AGNES_API_KEY`、`AGNES_BASE_URL`、`AGNES_MODEL`、`AGNES_SIZE`、`AGENT_PROVIDER`、`AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`、`AGENT_TIMEOUT_SECONDS`、`REDIS_URL`、`QUEUE_STREAM`、`QUEUE_GROUP`、`QUEUE_CONSUMER`、`QUEUE_WORKER_ENABLED`、`QUEUE_RECOVERY_ENABLED`、`MATTING_PROVIDER`、`U2NET_MODEL`、`U2NET_FALLBACK_MODEL`、`MATTING_THREADS`、`LIMITS_ENABLED`、`LOGIN_LIMIT_PER_5M`、`REGISTER_LIMIT_PER_HOUR`、`RUNS_LIMIT_PER_HOUR`、`MAX_ACTIVE_RUNS`
 
 ## 当前范围
 

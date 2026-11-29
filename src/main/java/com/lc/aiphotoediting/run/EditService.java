@@ -23,11 +23,14 @@ public class EditService {
     private final ToolRunService runs;
     private final AssetService assets;
     private final RunQueue queue;
+    private final RunQuotaService quota;
 
-    public EditService(ToolRunService runs, AssetService assets, RunQueue queue) {
+    public EditService(ToolRunService runs, AssetService assets, RunQueue queue,
+                       RunQuotaService quota) {
         this.runs = runs;
         this.assets = assets;
         this.queue = queue;
+        this.quota = quota;
     }
 
     public ToolRun submitEdit(UUID userId, EditIn input) {
@@ -56,6 +59,7 @@ public class EditService {
     }
 
     private ToolRun enqueue(UUID userId, String tool, Map<String, Object> params) {
+        quota.check(userId);
         ToolRun run = runs.create(userId, null, tool, params);
         try {
             queue.enqueue(run.getId());

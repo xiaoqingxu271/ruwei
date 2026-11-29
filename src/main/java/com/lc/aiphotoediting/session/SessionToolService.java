@@ -11,6 +11,7 @@ import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.queue.RunQueue;
 import com.lc.aiphotoediting.ratio.Ratio;
 import com.lc.aiphotoediting.run.RunOutputService;
+import com.lc.aiphotoediting.run.RunQuotaService;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
 import com.lc.aiphotoediting.session.dto.SessionDetailOut;
@@ -48,16 +49,19 @@ public class SessionToolService {
     private final RunOutputService outputs;
     private final ToolRegistry registry;
     private final RunQueue queue;
+    private final RunQuotaService quota;
     private final TransactionTemplate transactions;
 
     public SessionToolService(SessionService sessions, ToolRunService runs,
                               RunOutputService outputs, ToolRegistry registry,
-                              RunQueue queue, PlatformTransactionManager txManager) {
+                              RunQueue queue, RunQuotaService quota,
+                              PlatformTransactionManager txManager) {
         this.sessions = sessions;
         this.runs = runs;
         this.outputs = outputs;
         this.registry = registry;
         this.queue = queue;
+        this.quota = quota;
         this.transactions = new TransactionTemplate(txManager);
     }
 
@@ -86,6 +90,7 @@ public class SessionToolService {
         }
         ToolParamValidator.validate(spec, input.params());
         SessionDetailOut current = sessions.detail(userId, sessionId);
+        quota.check(userId);
         ToolRun run = runs.create(userId, sessionId, input.tool(), input.params());
         return new ToolInvokeOut(outputs.output(run), current);
     }

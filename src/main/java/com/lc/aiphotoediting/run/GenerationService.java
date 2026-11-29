@@ -18,11 +18,14 @@ public class GenerationService {
     private final ToolRunService runs;
     private final AssetService assets;
     private final RunQueue queue;
+    private final RunQuotaService quota;
 
-    public GenerationService(ToolRunService runs, AssetService assets, RunQueue queue) {
+    public GenerationService(ToolRunService runs, AssetService assets, RunQueue queue,
+                             RunQuotaService quota) {
         this.runs = runs;
         this.assets = assets;
         this.queue = queue;
+        this.quota = quota;
     }
 
     public ToolRun submit(UUID userId, GenerateIn input) {
@@ -47,6 +50,7 @@ public class GenerationService {
                     input.referenceAssetIds().stream().map(UUID::toString).toList());
         }
 
+        quota.check(userId);
         ToolRun run = runs.create(userId, null, GenerateImageHandler.TOOL, params);
         try {
             queue.enqueue(run.getId());

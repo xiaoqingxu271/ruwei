@@ -98,6 +98,12 @@ services:
       MATTING_PROVIDER: ${MATTING_PROVIDER:-auto}
       U2NET_MODEL: ${U2NET_MODEL:-models/u2net.onnx}
       U2NET_FALLBACK_MODEL: ${U2NET_FALLBACK_MODEL:-models/u2netp.onnx}
+      # 防滥用限流：按 IP 限制登录/注册，按用户限制异步任务提交
+      LIMITS_ENABLED: ${LIMITS_ENABLED:-true}
+      LOGIN_LIMIT_PER_5M: ${LOGIN_LIMIT_PER_5M:-10}
+      REGISTER_LIMIT_PER_HOUR: ${REGISTER_LIMIT_PER_HOUR:-10}
+      RUNS_LIMIT_PER_HOUR: ${RUNS_LIMIT_PER_HOUR:-60}
+      MAX_ACTIVE_RUNS: ${MAX_ACTIVE_RUNS:-8}
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75}
     ports:
       # 只绑定回环地址：公网入口统一走 nginx，宿主机调试仍可访问 7302

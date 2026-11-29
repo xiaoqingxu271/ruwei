@@ -74,6 +74,13 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 进度走 Pub/Sub 频道 `run:{id}`；SSE 路径固定为 `/events/runs/{id}`（不挂在 `/api` 下），15 秒心跳、10 分钟上限、终态关闭。
 - `spring.data.redis.timeout` 必须大于 `XREADGROUP` 的 BLOCK 时间，否则阻塞读会先被客户端判超时。
 
+### 防滥用（限流与配额）
+
+- 固定窗口计数统一走 `security/RateLimiter`（`INCR` + 首次 `PEXPIRE` 同一段 Lua），Redis 故障时放行并告警，不要改成失败即拒绝。
+- 登录/注册按客户端 IP 限流（`X-Real-IP` → `X-Forwarded-For` 首项 → `remoteAddr`）；异步任务按用户限流，必须同时限制「排队+执行中数量」与「每小时提交次数」。
+- 阈值集中在 `app.limits`（`LimitsProperties`），生产通过 `LIMITS_ENABLED` / `LOGIN_LIMIT_PER_5M` / `REGISTER_LIMIT_PER_HOUR` / `RUNS_LIMIT_PER_HOUR` / `MAX_ACTIVE_RUNS` 调整；测试 profile 必须关闭，避免用例互相触发 429。
+- 超限只抛 `TooManyRequestsException`，由 `GlobalExceptionHandler` 统一映射 429；不要在 Controller 里手写响应。
+
 ### 部署（Docker）
 
 - Dockerfile 三阶段：Node 构建前端 → Maven 把 `frontend/dist` 拷进 `src/main/resources/static` 后打包 → JRE 运行。前端只构建一次，不要再起独立的 Nginx 静态容器。

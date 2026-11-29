@@ -190,6 +190,9 @@ docker compose --profile deploy --profile observability up -d
 | `IMAGE_PROVIDER` / `AGNES_API_KEY` | 默认 `mock`；配置 Key 后调用真实模型 |
 | `MATTING_PROVIDER` | `auto`（默认，完整版 → 轻量版 → 本地抠图）或 `corner` |
 | `QUEUE_CONSUMER` | 消费者名；默认按 hostname+pid 自动生成，多副本无需手工配置，同一主机多进程可显式覆盖 |
+| `LIMITS_ENABLED` | 防滥用限流开关，默认 `true`；只有受信环境才考虑关闭 |
+| `LOGIN_LIMIT_PER_5M` / `REGISTER_LIMIT_PER_HOUR` | 按客户端 IP 的登录 / 注册频率上限，默认 `10` / `10` |
+| `RUNS_LIMIT_PER_HOUR` / `MAX_ACTIVE_RUNS` | 每用户每小时提交上限（默认 `60`）与同时排队/执行上限（默认 `8`） |
 | `APP_IMAGE` | 应用镜像；本地构建默认 `ai-photo-editing:local`，CD 时设为 GHCR 的 tag |
 
 不要把这些密钥写进 Dockerfile、compose 默认值或提交到仓库；统一放 `.env`（被 gitignore）或部署平台的环境变量。证书同样不入库。

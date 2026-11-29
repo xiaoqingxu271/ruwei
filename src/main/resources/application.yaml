@@ -76,6 +76,13 @@ app:
     model-path: ${U2NET_MODEL:models/u2net.onnx}
     fallback-model-path: ${U2NET_FALLBACK_MODEL:models/u2netp.onnx}
     threads: ${MATTING_THREADS:0}
+  # 防滥用阈值；按实际容量和模型额度调整
+  limits:
+    enabled: ${LIMITS_ENABLED:true}
+    login-per-five-minutes: ${LOGIN_LIMIT_PER_5M:10}
+    register-per-hour: ${REGISTER_LIMIT_PER_HOUR:10}
+    runs-per-hour: ${RUNS_LIMIT_PER_HOUR:60}
+    max-active-runs: ${MAX_ACTIVE_RUNS:8}
   queue:
     enabled: ${QUEUE_WORKER_ENABLED:true}
     recovery-enabled: ${QUEUE_RECOVERY_ENABLED:true}

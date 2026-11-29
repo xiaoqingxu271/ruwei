@@ -8,6 +8,9 @@ spring:
     clean-disabled: false
 
 app:
+  # 测试不共享限流计数，避免用例之间互相触发 429；限流本身由专门用例开启验证
+  limits:
+    enabled: false
   agent:
     provider: mock
   image:
