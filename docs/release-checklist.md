@@ -5,8 +5,8 @@
 ## 发布前
 
 - [ ] CI 全绿：后端 `./mvnw test`、前端 `npm run build`、`docker compose config`、Nginx `-t`、镜像构建。
-- [ ] 备份数据库：`docker compose exec mysql mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" retouch > backup-$(date +%F-%H%M).sql`
-- [ ] 备份对象存储：备份 `minio-data` 卷，或确认 MinIO 版本化/镜像已开启。
+- [ ] 备份数据库与对象存储：`sh deploy/backup.sh`，确认 `backups/` 下同时生成 `mysql-*.sql.gz` 与 `minio-*.tar.gz`，并抽查 gzip 可解压。
+- [ ] 确认备份定时任务与证书续期定时任务已配置（见 `docs/deployment.md` 的「数据与备份」「证书续期」）。
 - [ ] 检查 `.env`：`JWT_SECRET` 已改、数据库/MinIO 密码不是示例值；`APP_ENV=production`、`COOKIE_SECURE=true`、`S3_PUBLIC_ENDPOINT_TLS` 与证书域名一致。
 - [ ] 确认基础设施端口没有暴露到公网：`ss -lntp | grep -E ':(3306|6379|7313|7314)\b'` 应只看到 `127.0.0.1`；公网只开 Nginx 的 80/443。
 - [ ] 直接访问应用启动后的 `/actuator/health`；如果启动失败，先看日志里的「生产配置不安全」提示，不要用 `APP_ENV=development` 绕过。
@@ -47,6 +47,7 @@
 - [ ] 队列指标：`curl -s 127.0.0.1:7302/actuator/prometheus | grep retouch_queue_pending_messages` 无持续增长。
 - [ ] 失败率：`retouch_runs_finished_total{outcome="failed"}` 没有异常跳升。
 - [ ] 监控（启用 observability profile 时）：Prometheus targets 全部 UP，Grafana 看板有数据，`/alerts` 无意外告警。
+- [ ] 通知渠道：`.env` 已设置 `ALERT_WEBHOOK_URL`；`docker compose logs alertmanager` 显示已加载 Webhook 配置，并用一条测试告警确认能收到消息。
 - [ ] Nginx 错误日志无 502/504 风暴：`docker compose logs nginx | grep -E " 502 | 504 "`。
 
 ## 回滚

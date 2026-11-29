@@ -10,7 +10,7 @@
 | `app` | 本地构建 | `127.0.0.1:7302` | 后端 + 前端静态资源，仅供宿主机调试 |
 | `mysql` | `mysql:8.0` | `127.0.0.1:3306` | 数据库，Flyway 自动迁移 |
 | `redis` | `redis:5.0` | `127.0.0.1:6379` | Streams 任务队列 + Pub/Sub |
-| `minio` | `minio/minio` | `127.0.0.1:7313` / `127.0.0.1:7314` | S3 API / 控制台 |
+| `minio` | `minio/minio`（`MINIO_IMAGE_TAG` 固定 release） | `127.0.0.1:7313` / `127.0.0.1:7314` | S3 API / 控制台 |
 | `prometheus`（可选） | `prom/prometheus:v2.55.1` | `127.0.0.1:9090` | 指标抓取与告警规则 |
 | `grafana`（可选） | `grafana/grafana:11.4.0` | `127.0.0.1:3000` | 预置看板 |
 
@@ -104,6 +104,26 @@ SSE 相关配置不能删：`proxy_buffering off`、`proxy_cache off`、`proxy_r
 
    叠加文件会强制 `COOKIE_SECURE=true`、启用 HSTS、HTTP 跳转 HTTPS。访问 `https://你的域名`。
 
+### 证书续期
+
+Nginx 只在启动/重载时读取 `deploy/certs/`，续期后必须重载。推荐用 certbot 的 `--deploy-hook` 调用 `deploy/renew-cert.sh`，它只在真正续期后执行：
+
+```bash
+# 手动续期一次（CERT_NAME 为 /etc/letsencrypt/live 下的目录名）
+certbot renew --quiet --deploy-hook \
+  "CERT_NAME=your-domain.example APP_DIR=/opt/ai-photo-editing sh /opt/ai-photo-editing/deploy/renew-cert.sh"
+```
+
+定时任务示例（每天 04:00）：
+
+```cron
+0 4 * * * root certbot renew --quiet --deploy-hook "CERT_NAME=your-domain.example APP_DIR=/opt/ai-photo-editing sh /opt/ai-photo-editing/deploy/renew-cert.sh"
+```
+
+- 验证钩子：`certbot renew --dry-run` 应能复制证书并重载 Nginx。
+- 检查有效期：`openssl x509 -enddate -noout -in deploy/certs/fullchain.pem`。
+- 首次申请可用 DNS 验证（推荐，不占用 80 端口），或停掉 Nginx 用 `--standalone`；不要把私钥写进仓库。
+
 ## 验证
 
 ```bash
@@ -165,9 +185,12 @@ docker compose --profile deploy --profile observability up -d
 | --- | --- | --- |
 | Prometheus | http://127.0.0.1:9090 | 抓取 `/actuator/prometheus`，数据保留 15 天 |
 | Grafana | http://127.0.0.1:3000 | 默认 `admin / admin`，首次登录后改密码 |
+| Alertmanager | 容器内 `alertmanager:9093` | 不发布宿主机端口；只在容器网络内接收 Prometheus 告警 |
 
 - 看板「AI 修图智能体概览」（uid `retouch-overview`）随 provisioning 自动导入：队列积压、当前任务数、完成速率、失败率、工具耗时、锁争用与恢复。
-- 告警规则在 `deploy/observability/alerts.yml`：应用不可达、队列积压 > 100 持续 10 分钟、失败率 > 20% 持续 10 分钟、10 分钟锁争用 > 10 次。规则只在 Prometheus 的 `/alerts` 页面展示，未接 Alertmanager/通知渠道。
+- 告警规则在 `deploy/observability/alerts.yml`：应用不可达、队列积压 > 100 持续 10 分钟、失败率 > 20% 持续 10 分钟、10 分钟锁争用 > 10 次。
+- 通知渠道：在 `.env` 设置 `ALERT_WEBHOOK_URL`（钉钉/飞书/Slack 机器人地址），容器启动时渲染进 Alertmanager；未设置时告警仍可在 Prometheus/Grafana 查看，但不会外发。Webhook 地址含密钥，只放 `.env`，不要提交。
+- 修改告警或路由后：`docker compose --profile observability up -d alertmanager prometheus`，并用 `docker compose logs alertmanager` 确认配置加载成功。
 - 两个端口都只绑定 `127.0.0.1`。远程查看用 SSH 隧道，或在带认证的反向代理后暴露：
 
   ```bash
@@ -194,6 +217,9 @@ docker compose --profile deploy --profile observability up -d
 | `LOGIN_LIMIT_PER_5M` / `REGISTER_LIMIT_PER_HOUR` | 按客户端 IP 的登录 / 注册频率上限，默认 `10` / `10` |
 | `RUNS_LIMIT_PER_HOUR` / `MAX_ACTIVE_RUNS` | 每用户每小时提交上限（默认 `60`）与同时排队/执行上限（默认 `8`） |
 | `APP_IMAGE` | 应用镜像；本地构建默认 `ai-photo-editing:local`，CD 时设为 GHCR 的 tag |
+| `MINIO_IMAGE_TAG` | MinIO 镜像版本，默认已固定 release；升级前确认发布说明 |
+| `BACKUP_RETENTION_DAYS` | `deploy/backup.sh` 保留天数，默认 14 |
+| `ALERT_WEBHOOK_URL` | Alertmanager 通知地址；为空时告警不外发 |
 
 不要把这些密钥写进 Dockerfile、compose 默认值或提交到仓库；统一放 `.env`（被 gitignore）或部署平台的环境变量。证书同样不入库。
 
@@ -206,9 +232,28 @@ docker compose --profile deploy --profile observability up -d
 ## 数据与备份
 
 - `mysql-data`、`minio-data`、`redis-data` 为命名卷。
-- 备份数据库：`docker compose exec mysql mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" retouch > retouch.sql`
-- 备份对象存储：直接备份 `minio-data` 卷，或在 MinIO 控制台配置镜像/版本化。
+- 一键备份：`sh deploy/backup.sh [备份目录]`，生成 `mysql-<UTC 时间>.sql.gz` 与 `minio-<UTC 时间>.tar.gz`；默认目录 `backups/`（已 gitignore），超过 `BACKUP_RETENTION_DAYS`（默认 14 天）的旧备份自动清理。
+- 定时任务示例（每天 03:17）：
+
+  ```cron
+  17 3 * * * cd /opt/ai-photo-editing && sh deploy/backup.sh >> /var/log/retouch-backup.log 2>&1
+  ```
+
+  建议给备份日志配置 logrotate，并定期把 `backups/` 同步到另一台机器或对象存储。
+- 恢复前先停 `app`，避免恢复期间继续写入：
+
+  ```bash
+  docker compose stop app
+  gunzip < backups/mysql-<时间>.sql.gz | \
+    docker compose exec -T mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" retouch'
+  docker run --rm -v ai-photo-editing_minio-data:/data \
+    -v "$PWD/backups":/backup alpine:3.20 \
+    sh -c 'cd /data && tar xzf /backup/minio-<时间>.tar.gz'
+  docker compose --profile deploy up -d
+  ```
+
 - Redis 只承载队列与临时进度，丢失后 `queued/running` 任务由 `RunRecovery` 按规则补偿，不需要备份。
+- 每季度至少做一次恢复演练：在临时目录恢复一份备份，确认能启动并打开历史会话。
 
 ## CI（第 5 步）
 
@@ -250,6 +295,6 @@ docker compose --profile deploy --profile observability up -d
 
 ## 已知边界
 
-1. 可选 `observability` profile 已内置 Prometheus、Grafana 看板和基础告警；尚未接 Alertmanager/通知渠道，也没有长期存储与多副本高可用。
+1. 可选 `observability` profile 已内置 Prometheus、Grafana 看板、基础告警与 Alertmanager 通知；仍没有长期指标存储与多副本高可用，告警外发依赖 `ALERT_WEBHOOK_URL`。
 2. 可横向扩容：消费者名按 hostname+pid 自动唯一，执行锁是带 token 的 10 分钟租约并续期，补偿扫描通过 `lock:recovery` 选主，SSE 走 Redis Pub/Sub。注意所有实例共享同一 MySQL/Redis/MinIO，并预留长连接与模型内存。
 3. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

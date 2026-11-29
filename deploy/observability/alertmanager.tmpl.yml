@@ -1,0 +1,19 @@
+# Alertmanager 模板：容器启动时把下面的占位 URL 替换为 .env 中的
+# ALERT_WEBHOOK_URL（钉钉/飞书/Slack 的 Webhook 均可）。
+# 占位值保持为合法 URL，CI 的 amtool check-config 才能校验整份配置；
+# 未配置变量时 entrypoint 会生成一个无通知渠道的默认配置。
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: webhook
+  group_by: [alertname, severity]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: webhook
+    webhook_configs:
+      - url: "http://127.0.0.1:9099/alertmanager-placeholder"
+        send_resolved: true

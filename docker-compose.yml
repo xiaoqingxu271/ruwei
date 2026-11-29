@@ -58,7 +58,8 @@ services:
     restart: unless-stopped
 
   minio:
-    image: minio/minio:latest
+    # 固定 release，避免重建时 latest 漂移；升级前先看 MinIO 发布说明并改这里的默认值
+    image: minio/minio:${MINIO_IMAGE_TAG:-RELEASE.2025-04-22T22-12-26Z}
     logging: *default-logging
     mem_limit: ${MINIO_MEM_LIMIT:-512m}
     command: server /data --console-address ":9001"
@@ -160,11 +161,30 @@ services:
     restart: unless-stopped
 
   # 可选监控栈：docker compose --profile deploy --profile observability up -d
+  alertmanager:
+    profiles: ["observability"]
+    image: prom/alertmanager:v0.27.0
+    logging: *default-logging
+    mem_limit: ${ALERTMANAGER_MEM_LIMIT:-128m}
+    # 没有 ALERT_WEBHOOK_URL 时自动使用无通知渠道的配置，不会阻止启动
+    entrypoint: ["/bin/sh", "/etc/alertmanager/alertmanager-entrypoint.sh"]
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    volumes:
+      - ./deploy/observability/alertmanager.tmpl.yml:/etc/alertmanager/alertmanager.tmpl.yml:ro
+      - ./deploy/observability/alertmanager-entrypoint.sh:/etc/alertmanager/alertmanager-entrypoint.sh:ro
+      - alertmanager-data:/alertmanager
+    # 不对宿主机发布端口：只供容器网络内的 Prometheus 推送告警
+    restart: unless-stopped
+
   prometheus:
     profiles: ["observability"]
     image: prom/prometheus:v2.55.1
     logging: *default-logging
     mem_limit: ${PROMETHEUS_MEM_LIMIT:-256m}
+    depends_on:
+      alertmanager:
+        condition: service_started
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -202,5 +222,6 @@ volumes:
   mysql-data:
   redis-data:
   minio-data:
+  alertmanager-data:
   prometheus-data:
   grafana-data:

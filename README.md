@@ -86,7 +86,7 @@ docker compose --profile deploy up -d --build
 
 HTTPS：把证书放到 `deploy/certs/`，然后叠加 `docker-compose.tls.yml` 启动；Nginx 已配置 SSE 关闭缓冲、10 分钟读超时和 MinIO 同源代理。证书生成、域名与回滚说明见 `docs/deployment.md`。
 
-监控：`/actuator/health` 给编排探活（只有状态），`/actuator/prometheus` 提供队列积压、任务数量与耗时等指标，仅容器网络/回环可访问；Nginx 只放行健康检查。可选 `--profile observability` 会启动 Prometheus + Grafana（看板与告警自动导入，端口仅绑定回环），说明见 `docs/deployment.md`。
+监控：`/actuator/health` 给编排探活（只有状态），`/actuator/prometheus` 提供队列积压、任务数量与耗时等指标，仅容器网络/回环可访问；Nginx 只放行健康检查。可选 `--profile observability` 会启动 Prometheus + Grafana + Alertmanager（看板与告警自动导入，端口仅绑定回环；设置 `ALERT_WEBHOOK_URL` 后告警可推送到钉钉/飞书/Slack），说明见 `docs/deployment.md`。备份用 `sh deploy/backup.sh`，证书续期用 `deploy/renew-cert.sh`。
 
 CI：`.github/workflows/ci.yml` 跑后端测试（MySQL/Redis/MinIO）、前端构建、Compose/Nginx/Prometheus 配置校验；主分支与 tag 会构建并推送 GHCR 镜像，`v*` tag 同时创建 Release。服务器通过 `APP_IMAGE` 拉取指定 tag 部署；上线前按 `docs/release-checklist.md` 核对备份、证书、迁移与回滚。
 
@@ -349,4 +349,4 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 取消计划时撤销已排队任务；重复回调不重复执行
 - [x] Agent 质量评测（工具序列 + alpha IoU / MAE / PSNR / contain）
 
-教程第 1–10 章已完成，并补齐多实例消费者/执行锁/补偿选主、GHCR 发布与监控看板。后续可选：Alertmanager 通知渠道、长期指标存储、全自动 CD。
+教程第 1–10 章已完成，并补齐多实例消费者/执行锁/补偿选主、GHCR 发布与监控看板。后续可选：长期指标存储、全自动 CD。

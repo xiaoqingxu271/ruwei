@@ -43,5 +43,8 @@ local.properties
 ### 部署证书，按 docs/deployment.md 自行生成 ###
 deploy/certs/
 
+### 数据库与对象存储备份，按 docs/deployment.md 用 deploy/backup.sh 生成 ###
+backups/
+
 ### 本地大模型，按 models/README.md 自行下载 ###
 models/u2net.onnx

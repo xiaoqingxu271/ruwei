@@ -116,6 +116,9 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - readiness 只包含 `readinessState,db,redis`；MinIO 故障不应阻塞应用启动，存储状态看整体 health 与 `/api/health`。
 - `/api/health` 匿名可访问，结果缓存 30 秒；不要在 Controller 里每次请求都直接探测下游。
 - 监控栈是可选 `observability` profile：Prometheus/Grafana 端口只绑 `127.0.0.1`，`GRAFANA_PASSWORD` 默认值仅限本机；不要直接对公网开放。
+- Alertmanager 不发布宿主机端口，`ALERT_WEBHOOK_URL` 只从 `.env` 注入；模板中的占位 URL 必须保持合法，否则 CI 的 `amtool check-config` 会失败。
+- 备份与证书续期脚本在 `deploy/`（`backup.sh`、`renew-cert.sh`），新增脚本必须同步 CI 的 `sh -n` 检查；备份目录 `backups/` 已 gitignore。
+- MinIO 镜像固定 release（`MINIO_IMAGE_TAG`），不要改回 `latest`；升级时先确认发布说明并在发布记录里写明。
 - 新增指标时同步 `deploy/observability/alerts.yml` 与 Grafana 看板（`deploy/observability/grafana/dashboards/retouch.json`）；CI 会跑 `promtool check config/rules` 和看板 JSON 校验。
 
 ### CI
