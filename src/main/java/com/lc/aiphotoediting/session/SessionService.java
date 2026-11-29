@@ -13,6 +13,8 @@ import com.lc.aiphotoediting.session.dto.SessionDetailOut;
 import com.lc.aiphotoediting.session.dto.SessionOut;
 import com.lc.aiphotoediting.session.dto.SessionPatchIn;
 import com.lc.aiphotoediting.storage.StorageService;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -116,7 +118,7 @@ public class SessionService {
         EditSession session = requireSession(sessionId, userId);
         applyEdit(session, action, document, session.getCurrentAssetId(), params, Map.of(),
                 true, List.of());
-        return detail(sessions.save(session));
+        return detail(flush(session));
     }
 
     /**
@@ -135,7 +137,7 @@ public class SessionService {
             assets.findForUser(adoptId, userId).ifPresent(extra::add);
         }
         applyEdit(session, action, document, adoptId, params, result, true, extra);
-        sessions.save(session);
+        flush(session);
     }
 
     @Transactional(readOnly = true)
@@ -156,7 +158,7 @@ public class SessionService {
             Asset asset = requireAsset(input.currentAssetId(), userId);
             switchCurrent(session, asset);
         }
-        return detail(sessions.save(session));
+        return detail(flush(session));
     }
 
     @Transactional
@@ -170,7 +172,7 @@ public class SessionService {
         Map<String, Object> before = asMap(entry.getParams().get("before"));
         restore(session, before, new CannotUndoException());
         session.setHistorySeq(session.getHistorySeq() - 1);
-        return detail(sessions.save(session));
+        return detail(flush(session));
     }
 
     @Transactional
@@ -181,7 +183,19 @@ public class SessionService {
                 .orElseThrow(CannotRedoException::new);
         restore(session, entry.getResult(), new CannotRedoException());
         session.setHistorySeq(session.getHistorySeq() + 1);
-        return detail(sessions.save(session));
+        return detail(flush(session));
+    }
+
+    /**
+     * 立即 flush：把乐观锁与编辑历史 seq 唯一键冲突在本方法内翻译成
+     * {@link SessionConflictException}，避免提交阶段才抛出、被错误地当成 500。
+     */
+    private EditSession flush(EditSession session) {
+        try {
+            return sessions.saveAndFlush(session);
+        } catch (OptimisticLockingFailureException | DataIntegrityViolationException exception) {
+            throw new SessionConflictException(exception);
+        }
     }
 
     private SessionDetailOut detail(EditSession session) {

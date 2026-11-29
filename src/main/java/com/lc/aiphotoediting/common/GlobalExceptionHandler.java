@@ -18,6 +18,7 @@ import com.lc.aiphotoediting.session.CannotUndoException;
 import com.lc.aiphotoediting.session.EmptySelectionException;
 import com.lc.aiphotoediting.session.ExportRejectedException;
 import com.lc.aiphotoediting.session.SelectionUnavailableException;
+import com.lc.aiphotoediting.session.SessionConflictException;
 import com.lc.aiphotoediting.session.SessionNotFoundException;
 import com.lc.aiphotoediting.session.StaleSelectionException;
 import com.lc.aiphotoediting.storage.StorageException;
@@ -164,6 +165,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(StaleSelectionException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse staleSelection(StaleSelectionException exception) {
+        return new ErrorResponse(exception.getMessage());
+    }
+
+    @ExceptionHandler(SessionConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse sessionConflict(SessionConflictException exception) {
+        log.warn("会话写入冲突", exception);
         return new ErrorResponse(exception.getMessage());
     }
 

@@ -4,6 +4,7 @@ import com.lc.aiphotoediting.agent.AgentService;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
+import com.lc.aiphotoediting.session.SessionConflictException;
 import com.lc.aiphotoediting.session.SessionRunRecorder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -90,6 +92,21 @@ class ToolRunExecutorTest {
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
 
         verify(runs).fail(runId, "模型超时");
+        verify(runs, never()).succeed(any(), any());
+    }
+
+    @Test
+    void failsTheRunWhenTheSessionWasModifiedConcurrently() {
+        ToolRun run = queuedRun();
+        when(runs.load(runId)).thenReturn(run);
+        lockResult(true);
+        when(handler.execute(run)).thenReturn(Map.of());
+        doThrow(new SessionConflictException(new IllegalStateException("stale")))
+                .when(recorder).record(eq(run), any());
+
+        assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
+
+        verify(runs).fail(runId, "画布已被其他操作修改，请刷新后重试");
         verify(runs, never()).succeed(any(), any());
     }
 

@@ -189,9 +189,9 @@ app.image.agnes.api-key=你的 Key
 | POST | `/api/sessions` | 新建会话，可同时带入图片墙 | 201 |
 | GET | `/api/sessions` | 当前用户的会话列表（按更新时间倒序） | 200 |
 | GET | `/api/sessions/{id}` | 会话详情：文档、图片墙、上一版文档、撤销/重做可用性 | 200 / 404 |
-| PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 |
+| PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 / 409 |
 | GET | `/api/sessions/{id}/history` | 最近 20 条编辑记录（倒序） | 200 / 404 |
-| POST | `/api/sessions/{id}/tools` | 工具调用：文档工具同步生效，像素/生成工具入队 | 202 / 404 / 422 |
+| POST | `/api/sessions/{id}/tools` | 工具调用：文档工具同步生效，像素/生成工具入队 | 202 / 404 / 409 / 422 |
 | POST | `/api/sessions/{id}/selection` | 点选或笔刷生成选区 | 200 / 409 / 422 |
 | GET | `/api/sessions/{id}/selection` | 当前修订号的选区 | 200 / 204 |
 | POST | `/api/sessions/{id}/selection/prepare` | 预热选区（当前无操作，为 SAM 预留） | 204 |
@@ -214,6 +214,7 @@ app.image.agnes.api-key=你的 Key
 - 撤销/重做不可用时返回 409「没有可撤销/重做的操作」；新编辑会删除 `seq > history_seq` 的重做分支
 - 工具请求 `{tool, params}` 先按 `ToolSpec` 的 schema 校验（缺参、类型、枚举、范围均为中文 422），再按 `queued` 同步执行或入队；`layer_id` 缺省时作用于最上层可见图像层，值为 `null` 视同未传
 - 异步工具完成后由执行外壳写回会话：新文档 / 采用图 / 图片墙 / `edit_history` / `revision` 一次提交；只有素材进图片墙时也会留下编辑记录
+- 会话写入使用 `edit_sessions.version` 乐观锁：同一会话的并发修改（含异步工具写回）只有一个能成功，其余返回 409「画布已被其他操作修改，请刷新后重试」；异步任务以同样的原因失败，不覆盖对方的画布与历史
 - `GET /api/tools` 返回 `name/label/description/schema/queued/session_required/needs_approval`，前端工具栏与 Agent 共用
 - `adjust_image` 用 Java 像素循环实现 11 项调色（亮度、对比度、高光、阴影、色温、色调、饱和度、自然饱和度、锐化、清晰度、晕影），保留 alpha；`remove_background` 优先用 U2Net ONNX 输出 alpha 遮罩，模型不可用时降级为边缘连通生长（局部颜色容差 + 边缘样本色域双重约束，移除面积异常时退回四角键色兜底），结果标记为 `subject`
 - `replace_background` / `expand_canvas` 用当前画布拍平后调用 `ImageProvider`；`upscale_image` 在会话内拍平后本地插值。单图自动采用，已拆层或一次多张只进图片墙
@@ -288,6 +289,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 画布文档模型（`LayerDocument / Layer / Transform`）与素材建初始文档
 - [x] Flyway `edit_sessions`、`session_assets`、`edit_history` + 会话创建/列表/详情/改标题
 - [x] 编辑历史（保留 20 条）、撤销/重做、重做分支截断与 revision 快照
+- [x] 会话写入乐观锁（并发修改返回 409，异步写回冲突时不覆盖对方结果）
 - [x] 画布工具接口（9 个纯文档工具）与前端 `EditorPage` 联调
 - [x] 导出打包（画布合成 / 指定素材 + manifest），前端导出页可直接下载
 - [x] Agent 工具注册表、画布摘要与 Mock/OpenAI 兼容规划器

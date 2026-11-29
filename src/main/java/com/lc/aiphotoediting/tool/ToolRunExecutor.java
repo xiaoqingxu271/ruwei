@@ -5,6 +5,7 @@ import com.lc.aiphotoediting.provider.ProviderException;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
+import com.lc.aiphotoediting.session.SessionConflictException;
 import com.lc.aiphotoediting.session.SessionRunRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -91,6 +92,10 @@ public class ToolRunExecutor {
             runs.succeed(runId, result);
         } catch (ProviderException | ToolException exception) {
             log.warn("工具执行失败 run={} tool={}", runId, run.getTool(), exception);
+            failQuietly(runId, started, exception.getMessage());
+        } catch (SessionConflictException exception) {
+            // 会话被用户或其他任务改过：不覆盖对方结果，任务以可读原因失败
+            log.warn("会话写入冲突 run={}：{}", runId, exception.getMessage());
             failQuietly(runId, started, exception.getMessage());
         } catch (IllegalStateException exception) {
             // 状态被其他执行者推进过，例如重复投递；不覆盖已有结果

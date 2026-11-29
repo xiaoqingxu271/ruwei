@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -38,6 +39,13 @@ public class EditSession {
 
     @Column(name = "history_seq", nullable = false)
     private int historySeq;
+
+    /**
+     * 持久化乐观锁；与业务字段 {@code revision} 无关。
+     */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "json")
