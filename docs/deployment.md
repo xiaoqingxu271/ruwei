@@ -8,13 +8,15 @@
 | --- | --- | --- | --- |
 | `nginx` | `nginx:1.27-alpine` | `8080`（HTTP）/ `443`（TLS） | 反向代理、SSE、同源图片 |
 | `app` | 本地构建 | `127.0.0.1:7302` | 后端 + 前端静态资源，仅供宿主机调试 |
-| `mysql` | `mysql:8.0` | `3306` | 数据库，Flyway 自动迁移 |
-| `redis` | `redis:5.0` | `6379` | Streams 任务队列 + Pub/Sub |
-| `minio` | `minio/minio` | `7313` / `7314` | S3 API / 控制台 |
+| `mysql` | `mysql:8.0` | `127.0.0.1:3306` | 数据库，Flyway 自动迁移 |
+| `redis` | `redis:5.0` | `127.0.0.1:6379` | Streams 任务队列 + Pub/Sub |
+| `minio` | `minio/minio` | `127.0.0.1:7313` / `127.0.0.1:7314` | S3 API / 控制台 |
 | `prometheus`（可选） | `prom/prometheus:v2.55.1` | `127.0.0.1:9090` | 指标抓取与告警规则 |
 | `grafana`（可选） | `grafana/grafana:11.4.0` | `127.0.0.1:3000` | 预置看板 |
 
-`mysql`、`redis`、`minio` 默认启动；`app` 与 `nginx` 在 `deploy` profile 下，`--profile deploy` 一次拉起全栈。
+`mysql`、`redis`、`minio` 默认启动；`app` 与 `nginx` 在 `deploy` profile 下，`--profile deploy` 一次拉起全栈。基础设施的宿主端口只绑定 `127.0.0.1`，公网入口只有 Nginx；排障时用 SSH 隧道访问这些端口。
+
+`app` 使用 `prod` profile，连接信息只从环境变量读取；同时 `APP_ENV=production` 会启用启动配置校验，默认 JWT/数据库/MinIO 密码、`COOKIE_SECURE=false`、`localhost` 图片地址都会让应用直接拒绝启动。
 
 ## 准备
 
@@ -23,19 +25,34 @@
 
    ```bash
    cp .env.example .env
-   openssl rand -base64 48   # 把输出填到 .env 的 JWT_SECRET
+   openssl rand -base64 48   # 填到 .env 的 JWT_SECRET
+   openssl rand -base64 24   # 分别填到 DB_PASSWORD、MYSQL_ROOT_PASSWORD、S3_SECRET_KEY
    ```
 
-   `.env` 已被 gitignore；生产环境同时修改 `DB_PASSWORD`、`S3_SECRET_KEY`、`MYSQL_ROOT_PASSWORD`。
+   `.env` 已被 gitignore。`JWT_SECRET`、`DB_PASSWORD`、`MYSQL_ROOT_PASSWORD`、`S3_ACCESS_KEY`、`S3_SECRET_KEY` 留空时 `docker compose` 会直接报错，不再使用仓库里的开发默认值。
 3. （可选）完整版抠图模型：按 `models/README.md` 下载 `models/u2net.onnx`。整目录会只读挂载到容器 `/app/models`，没有完整版时自动回退随仓库的 `u2netp.onnx`。
 
-## 启动（HTTP）
+## 启动
+
+### 本机 HTTP 调试
+
+仅用于本机验证，不能暴露到公网。在 `.env` 中设置：
+
+```dotenv
+APP_ENV=development
+COOKIE_SECURE=false
+S3_PUBLIC_ENDPOINT=http://localhost:8080
+```
 
 ```bash
 docker compose --profile deploy up -d --build
 ```
 
 访问 http://localhost:8080 。首次构建会拉取 Node / Maven / Nginx 镜像并下载依赖，耗时较长；之后改业务代码会复用依赖层。
+
+### 生产
+
+必须使用 HTTPS（见下一节），并在 `.env` 保持 `APP_ENV=production`、`COOKIE_SECURE=true`，把 `S3_PUBLIC_ENDPOINT_TLS` 设为证书域名。任何默认密钥、HTTP Cookie 或 `localhost` 图片地址都会让应用在启动阶段失败。
 
 只起基础设施、后端和前端在宿主机开发：
 
@@ -166,7 +183,8 @@ docker compose --profile deploy --profile observability up -d
 | `JWT_SECRET` | 会话签名密钥，必填；泄露等于所有登录态可伪造 |
 | `COOKIE_SECURE` | HTTPS 部署时为 `true`；TLS 叠加文件会强制打开 |
 | `S3_ENDPOINT` | 后端读写 MinIO 的容器内地址，固定 `http://minio:9000` |
-| `S3_PUBLIC_ENDPOINT` | HTTP 模式浏览器访问 MinIO 的地址；签名 URL 包含 Host，必须与实际访问地址一致 |
+| `APP_ENV` | `production` 时启用启动配置校验；本机 HTTP 调试才设为 `development` |
+| `S3_PUBLIC_ENDPOINT` | HTTP 模式浏览器访问地址，例如 `http://localhost:8080`；签名 URL 包含 Host，必须与实际访问地址一致 |
 | `S3_PUBLIC_ENDPOINT_TLS` | HTTPS 模式图片地址，例如 `https://你的域名`，经 `/retouch/` 代理 |
 | `HTTP_PORT` / `HTTPS_PORT` | Nginx 宿主机端口，默认 `8080` / `443` |
 | `IMAGE_PROVIDER` / `AGNES_API_KEY` | 默认 `mock`；配置 Key 后调用真实模型 |

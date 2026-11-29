@@ -7,7 +7,9 @@
 - [ ] CI 全绿：后端 `./mvnw test`、前端 `npm run build`、`docker compose config`、Nginx `-t`、镜像构建。
 - [ ] 备份数据库：`docker compose exec mysql mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" retouch > backup-$(date +%F-%H%M).sql`
 - [ ] 备份对象存储：备份 `minio-data` 卷，或确认 MinIO 版本化/镜像已开启。
-- [ ] 检查 `.env`：`JWT_SECRET` 已改、数据库/MinIO 密码不是示例值、`COOKIE_SECURE` 与协议一致。
+- [ ] 检查 `.env`：`JWT_SECRET` 已改、数据库/MinIO 密码不是示例值；`APP_ENV=production`、`COOKIE_SECURE=true`、`S3_PUBLIC_ENDPOINT_TLS` 与证书域名一致。
+- [ ] 确认基础设施端口没有暴露到公网：`ss -lntp | grep -E ':(3306|6379|7313|7314)\b'` 应只看到 `127.0.0.1`；公网只开 Nginx 的 80/443。
+- [ ] 直接访问应用启动后的 `/actuator/health`；如果启动失败，先看日志里的「生产配置不安全」提示，不要用 `APP_ENV=development` 绕过。
 - [ ] 检查证书：`openssl x509 -enddate -noout -in deploy/certs/fullchain.pem`，确认不在 7 天内过期。
 - [ ] 检查模型：`models/u2net.onnx` 存在（完整版）或确认可回退 `u2netp.onnx`；容器内存足够加载模型。
 - [ ] 检查磁盘：`df -h` 与 `docker system df`，镜像/日志/数据库卷有空间。

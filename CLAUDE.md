@@ -79,6 +79,8 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - Dockerfile 三阶段：Node 构建前端 → Maven 把 `frontend/dist` 拷进 `src/main/resources/static` 后打包 → JRE 运行。前端只构建一次，不要再起独立的 Nginx 静态容器。
 - 新增前端路由必须同步 `web/SpaController` 与 `SecurityConfig` 的 GET 放行列表，否则刷新页面会 404/401；页面放行、接口仍全部要求登录。
 - Compose 里 `S3_ENDPOINT` 是后端访问 MinIO 的容器内地址，`S3_PUBLIC_ENDPOINT` 是浏览器访问地址；签名 URL 的 Host 必须与浏览器一致，两者不能混用。
+- MySQL / Redis / MinIO 的宿主端口只绑 `127.0.0.1`，公网只开 Nginx；不要把 `3306`、`6379`、`7313`、`7314` 直接发布出去。
+- `app` 运行 `prod` profile，连接信息只从环境变量注入；`APP_ENV=production` 时 `ProductionConfigValidator` 会拒绝默认密钥、HTTP Cookie 和 localhost 图片地址，不要用 `development` 绕过生产校验。
 - 密钥只从被 gitignore 的 `.env` 注入，不写进 Dockerfile、compose 默认值或文档；`JWT_SECRET` 缺失时 compose 直接报错。
 - `models/` 整目录只读挂载，不 COPY 完整模型进镜像（176 MB 且已 gitignore）；没有完整版时应用自动回退 `u2netp.onnx`。
 - 公网入口只走 Nginx，`app` 端口只绑定 `127.0.0.1`。改 Nginx 时不要删 SSE 的 `proxy_buffering off`、`proxy_read_timeout 660s` 与 `X-Accel-Buffering: no`。

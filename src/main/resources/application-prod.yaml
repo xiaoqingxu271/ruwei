@@ -1,0 +1,10 @@
+# 生产 profile：连接信息只从环境变量注入，缺失时直接启动失败。
+# 配合 APP_ENV=production，ProductionConfigValidator 还会校验密钥与对外地址。
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    clean-disabled: true

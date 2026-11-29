@@ -74,11 +74,15 @@ npm run dev
 ## 容器化部署
 
 ```bash
-cp .env.example .env                  # 至少设置 JWT_SECRET
+cp .env.example .env
+# 填 JWT_SECRET，并把 DB_PASSWORD / MYSQL_ROOT_PASSWORD / S3_SECRET_KEY 换成强密码
+# 本机 HTTP 调试再加：APP_ENV=development、COOKIE_SECURE=false、S3_PUBLIC_ENDPOINT=http://localhost:8080
 docker compose --profile deploy up -d --build
 ```
 
-启动后访问 http://localhost:8080 （Nginx 入口；应用 7302 只绑定回环地址）。前端在镜像构建时打进 jar 的 `static/`，由后端同源托管页面与 SPA 路由；`models/` 整目录只读挂载，完整版 U2Net 存在时优先使用。
+启动后访问 http://localhost:8080 （Nginx 入口；应用 7302、MySQL/Redis/MinIO 的宿主端口都只绑定回环地址）。前端在镜像构建时打进 jar 的 `static/`，由后端同源托管页面与 SPA 路由；`models/` 整目录只读挂载，完整版 U2Net 存在时优先使用。
+
+生产环境必须保持 `APP_ENV=production`、启用 HTTPS 并设置 `S3_PUBLIC_ENDPOINT_TLS`；应用启动时会拒绝默认密钥、HTTP Cookie 和 `localhost` 图片地址。
 
 HTTPS：把证书放到 `deploy/certs/`，然后叠加 `docker-compose.tls.yml` 启动；Nginx 已配置 SSE 关闭缓冲、10 分钟读超时和 MinIO 同源代理。证书生成、域名与回滚说明见 `docs/deployment.md`。
 
