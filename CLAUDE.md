@@ -24,6 +24,7 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 
 **第 3 章已按需引入**：MinIO SDK、TwelveMonkeys WebP、`spring-boot-starter-data-redis`（Streams 任务队列 + Pub/Sub 进度推送）。
 **第 6 章已按需引入**：ONNX Runtime（U2Net 抠图推理，固定 1.20.0）。
+**第 10 章已按需引入**：Actuator + Micrometer Prometheus registry（健康检查与指标抓取）。
 
 ### Spring Boot 4 注意
 
@@ -81,6 +82,14 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 公网入口只走 Nginx，`app` 端口只绑定 `127.0.0.1`。改 Nginx 时不要删 SSE 的 `proxy_buffering off`、`proxy_read_timeout 660s` 与 `X-Accel-Buffering: no`。
 - HTTPS 用 `docker-compose.tls.yml` 叠加，强制 `COOKIE_SECURE=true` 并启用 HSTS；证书放 gitignore 的 `deploy/certs/`。
 - HTTPS 下图片必须与页面同源：走 Nginx `/retouch/` 代理 MinIO，`S3_PUBLIC_ENDPOINT_TLS` 用证书域名；转发 MinIO 时必须保留原始 Host，否则签名校验失败。
+
+### 可观测性
+
+- Actuator 只暴露 `health,prometheus`；公开健康端点 `show-details: never`，Nginx 只放行 `/actuator/health`，其余 `/actuator/*` 返回 404。
+- Prometheus 只允许容器网络或回环访问，不要加到 Nginx 公网入口；`app` 端口保持只绑 `127.0.0.1`。
+- 任务指标统一走 `RunMetrics`（前缀 `retouch.runs.*` / `retouch.queue.pending_messages`）。新增状态流转要在 `ToolRunService` 补打点，不要在各工具里散落计数。
+- 新增 Gauge 查询外部依赖时必须在回调里捕获异常并返回 `NaN`，避免一次抓取失败导致整个 `/actuator/prometheus` 500。
+- readiness 只包含 `readinessState,db,redis`；MinIO 故障不应阻塞应用启动，存储状态看整体 health 与 `/api/health`。
 
 ### 数据库约定（MySQL 8.0）
 

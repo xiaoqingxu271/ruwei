@@ -24,3 +24,9 @@ app:
     block-ms: 500
     # 测试不启动补偿扫描，避免重投历史遗留任务；恢复逻辑由 RunRecoveryTest 单测覆盖
     recovery-enabled: false
+
+management:
+  health:
+    # 测试不依赖 MinIO；存储健康由 StorageHealthIndicator 的真实实现覆盖
+    storage:
+      enabled: false

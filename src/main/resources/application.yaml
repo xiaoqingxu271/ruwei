@@ -89,3 +89,22 @@ springdoc:
     path: /api/openapi.json
   swagger-ui:
     path: /api/docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 只暴露健康与 Prometheus；/actuator/metrics 等默认不对外
+        include: health,prometheus
+  endpoint:
+    health:
+      # 公开端点只给状态，不泄露组件与异常详情；详细情况看 /api/health
+      show-details: never
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        # 容器编排用 readiness：应用已启动 + 数据库 + Redis；MinIO 故障不阻塞启动
+        readiness:
+          include: readinessState,db,redis

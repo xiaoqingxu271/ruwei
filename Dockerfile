@@ -20,7 +20,11 @@ RUN mvn -B -q -DskipTests package
 
 # 3. 运行时：只带 JRE，非 root 用户
 FROM eclipse-temurin:21-jre-jammy
-RUN groupadd --system app && useradd --system --gid app --home-dir /app app
+# curl 供容器健康检查访问 Actuator readiness
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app && useradd --system --gid app --home-dir /app app
 WORKDIR /app
 COPY --from=backend --chown=app:app /app/target/*.jar app.jar
 USER app

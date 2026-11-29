@@ -1,6 +1,7 @@
 package com.lc.aiphotoediting.tool;
 
 import com.lc.aiphotoediting.agent.AgentService;
+import com.lc.aiphotoediting.run.RunMetrics;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
@@ -46,6 +47,9 @@ class ToolRunExecutorTest {
     private AgentService agent;
 
     @Mock
+    private RunMetrics metrics;
+
+    @Mock
     private ToolHandler handler;
 
     private final UUID runId = UUID.randomUUID();
@@ -63,6 +67,7 @@ class ToolRunExecutorTest {
         verify(runs, never()).start(any());
         verify(handler, never()).execute(any());
         verify(recorder, never()).record(any(), any());
+        verify(metrics).lockBusy();
     }
 
     @Test
@@ -134,7 +139,7 @@ class ToolRunExecutorTest {
 
     private ToolRunExecutor executor() {
         when(handler.tool()).thenReturn("generate_image");
-        return new ToolRunExecutor(runs, redis, recorder, agent, List.of(handler));
+        return new ToolRunExecutor(runs, redis, recorder, agent, metrics, List.of(handler));
     }
 
     private ToolRun queuedRun() {

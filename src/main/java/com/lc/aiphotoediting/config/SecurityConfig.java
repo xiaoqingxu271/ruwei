@@ -44,6 +44,12 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        // 运维端点：健康检查给编排/负载均衡；Prometheus 只在容器网络或
+                        // 回环地址抓取（Nginx 默认只放行 /actuator/health）
+                        .requestMatchers(HttpMethod.GET,
+                                "/actuator/health",
+                                "/actuator/health/**",
+                                "/actuator/prometheus").permitAll()
                         // 前端静态资源与 SPA 路由：登录态由前端 RequireAuth 判断，
                         // 未登录访问页面会跳 /auth，接口仍然全部需要认证。
                         .requestMatchers(HttpMethod.GET,

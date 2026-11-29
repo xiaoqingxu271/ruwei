@@ -2,6 +2,7 @@ package com.lc.aiphotoediting.tool;
 
 import com.lc.aiphotoediting.agent.AgentService;
 import com.lc.aiphotoediting.provider.ProviderException;
+import com.lc.aiphotoediting.run.RunMetrics;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
@@ -31,15 +32,17 @@ public class ToolRunExecutor {
     private final StringRedisTemplate redis;
     private final SessionRunRecorder recorder;
     private final AgentService agent;
+    private final RunMetrics metrics;
     private final Map<String, ToolHandler> handlers = new LinkedHashMap<>();
 
     public ToolRunExecutor(ToolRunService runs, StringRedisTemplate redis,
                            SessionRunRecorder recorder, AgentService agent,
-                           List<ToolHandler> handlers) {
+                           RunMetrics metrics, List<ToolHandler> handlers) {
         this.runs = runs;
         this.redis = redis;
         this.recorder = recorder;
         this.agent = agent;
+        this.metrics = metrics;
         for (ToolHandler handler : handlers) {
             this.handlers.put(handler.tool(), handler);
         }
@@ -73,6 +76,7 @@ public class ToolRunExecutor {
         String lockKey = "lock:run:" + runId;
         if (!lock(lockKey)) {
             log.info("任务已被其他 worker 处理 run={}", runId);
+            metrics.lockBusy();
             return Outcome.BUSY;
         }
 

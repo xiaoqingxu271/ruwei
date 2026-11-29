@@ -1,6 +1,6 @@
 # 部署（Docker Compose）
 
-第 10 章第 1–3 步：多阶段 Dockerfile、Compose 一键部署、Nginx 反向代理与 HTTPS。前端构建产物打进 jar 的 `static/`，由 Spring Boot 同源托管；公网入口统一走 Nginx。
+第 10 章第 1–4 步：多阶段 Dockerfile、Compose 一键部署、Nginx 反向代理与 HTTPS、Actuator/Micrometer 可观测性。前端构建产物打进 jar 的 `static/`，由 Spring Boot 同源托管；公网入口统一走 Nginx。
 
 ## 组成
 
@@ -92,12 +92,51 @@ curl -i http://localhost:8080/                 # 200，返回前端 index.html
 curl -i http://localhost:8080/editor/anything  # 200，SPA 回退到 index.html
 curl -i http://localhost:8080/api/health       # database/storage/redis 状态
 curl -i http://localhost:8080/api/sessions     # 401，未登录接口仍然受保护
+curl -s http://localhost:8080/actuator/health  # {"status":"UP"}，不下发组件详情
+curl -s http://127.0.0.1:7302/actuator/prometheus | grep retouch_queue_pending
 curl -N http://localhost:8080/events/runs/<id> # 登录后 SSE 应持续输出、15 秒心跳
 docker compose --profile deploy ps
 docker compose --profile deploy logs -f nginx app
 ```
 
 浏览器从 Nginx 地址注册、登录、上传、生成走一遍；进度条能实时更新、连接到期后正常关闭；生成的图片地址应指向 `S3_PUBLIC_ENDPOINT`（HTTPS 模式下为证书域名）。
+
+## 可观测性（第 4 步）
+
+| 端点 | 用途 | 公开 |
+| --- | --- | --- |
+| `/actuator/health` | 聚合健康，只有 `status` | 是（Nginx 放行） |
+| `/actuator/health/liveness` | 进程存活 | 是 |
+| `/actuator/health/readiness` | 启动完成 + MySQL + Redis | 是，Compose 健康检查使用 |
+| `/actuator/prometheus` | Prometheus 抓取格式 | 否（Nginx 404，仅容器网络/回环） |
+
+应用指标（前缀 `retouch_`）：
+
+| 指标 | 说明 |
+| --- | --- |
+| `retouch_queue_pending_messages` | 消费者组未 ACK 消息数；Redis 不可用时为 NaN |
+| `retouch_runs_current{status}` | 当前 `queued` / `running` 任务数 |
+| `retouch_runs_enqueued_total` | 投递成功次数 |
+| `retouch_runs_enqueue_failed_total` | 投递失败次数 |
+| `retouch_runs_started_total{tool}` | 开始执行次数 |
+| `retouch_runs_finished_total{tool,outcome}` | 终态次数（succeeded/failed/canceled） |
+| `retouch_runs_duration_seconds{tool,outcome}` | 开始到终态耗时 |
+| `retouch_runs_recovered_total` | 崩溃恢复重新排队次数 |
+| `retouch_runs_lock_busy_total` | 执行锁被其他 worker 占用的次数 |
+
+`storage` 健康指示器会探测 MinIO；测试 profile 通过 `management.health.storage.enabled=false` 关闭。公开健康端点不输出组件详情，详细原因仍看 `/api/health`。
+
+Prometheus 抓取目标用容器网络地址 `app:7302`，或在宿主机抓 `127.0.0.1:7302`（应用端口只绑定回环）。示例：
+
+```yaml
+scrape_configs:
+  - job_name: ai-photo-editing
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["app:7302"]
+```
+
+建议告警：`retouch_queue_pending_messages > 100` 持续 10 分钟、`retouch_runs_finished_total{outcome="failed"}` 比例升高、readiness 连续失败。仓库只提供指标端点，不内置 Prometheus/Grafana 容器。
 
 ## 关键配置
 
@@ -123,7 +162,7 @@ docker compose --profile deploy logs -f nginx app
 
 ## 已知边界（下一步）
 
-1. 没有健康探针聚合与指标暴露（Actuator/Micrometer 未引入），第 4 步补；现在只有容器端口/HTTP 探活。
+1. 仓库只暴露指标与健康端点，未内置 Prometheus/Grafana/告警规则；接入现成监控栈时按上面的指标建看板。
 2. `app` 单实例。队列消费者按 `queue.consumer` 固定为 `worker`，横向扩容前需要让消费者名按实例唯一，第 5 步处理。
 3. 镜像构建未接入 CI；第 5 步把 `./mvnw test` + `docker build` 放进流水线，并补上线/回滚/备份演练清单。
 4. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

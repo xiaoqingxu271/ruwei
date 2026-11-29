@@ -98,7 +98,7 @@ services:
       # 整目录只读挂载：有完整版用完整版，没有则自动回退 u2netp.onnx
       - ./models:/app/models:ro
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/7302'"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7302/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 20
