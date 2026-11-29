@@ -30,7 +30,7 @@ curl -s http://127.0.0.1:7302/api/health
 | 用途 | 键 | 说明 |
 | --- | --- | --- |
 | 任务流 | `retouch:runs` | 字段 `run_id`，消费者组 `workers` |
-| 执行锁 | `lock:run:{run_id}` | `SET NX EX 600`，防止重复执行 |
+| 执行锁 | `lock:run:{run_id}` | 带 token 的 `SET NX EX 600`；执行中续期，按 token 条件释放 |
 | 进度频道 | `run:{run_id}` | Pub/Sub，SSE 订阅后转发 |
 
 测试环境使用独立的流 `retouch-test:runs`，避免与开发进程互相抢消息。

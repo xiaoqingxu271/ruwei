@@ -10,10 +10,8 @@ import com.lc.aiphotoediting.session.SessionConflictException;
 import com.lc.aiphotoediting.session.SessionRunRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,20 +24,19 @@ import java.util.UUID;
 public class ToolRunExecutor {
 
     private static final Logger log = LoggerFactory.getLogger(ToolRunExecutor.class);
-    private static final Duration LOCK_TTL = Duration.ofMinutes(10);
 
     private final ToolRunService runs;
-    private final StringRedisTemplate redis;
+    private final RunLock lock;
     private final SessionRunRecorder recorder;
     private final AgentService agent;
     private final RunMetrics metrics;
     private final Map<String, ToolHandler> handlers = new LinkedHashMap<>();
 
-    public ToolRunExecutor(ToolRunService runs, StringRedisTemplate redis,
+    public ToolRunExecutor(ToolRunService runs, RunLock lock,
                            SessionRunRecorder recorder, AgentService agent,
                            RunMetrics metrics, List<ToolHandler> handlers) {
         this.runs = runs;
-        this.redis = redis;
+        this.lock = lock;
         this.recorder = recorder;
         this.agent = agent;
         this.metrics = metrics;
@@ -74,41 +71,42 @@ public class ToolRunExecutor {
         }
 
         String lockKey = "lock:run:" + runId;
-        if (!lock(lockKey)) {
+        var lease = lock.acquire(lockKey);
+        if (lease.isEmpty()) {
             log.info("任务已被其他 worker 处理 run={}", runId);
             metrics.lockBusy();
             return Outcome.BUSY;
         }
 
-        boolean started = false;
-        try {
-            runs.start(runId);
-            started = true;
+        try (RunLock.Lease held = lease.get()) {
+            boolean started = false;
+            try {
+                runs.start(runId);
+                started = true;
 
-            ToolHandler handler = handlers.get(run.getTool());
-            if (handler == null) {
-                throw new ToolException("未知的工具：" + run.getTool());
+                ToolHandler handler = handlers.get(run.getTool());
+                if (handler == null) {
+                    throw new ToolException("未知的工具：" + run.getTool());
+                }
+
+                Map<String, Object> result = handler.execute(run);
+                // 先写回会话再标记成功：SSE 终态到达时前端能读到新画布
+                recorder.record(run, result);
+                runs.succeed(runId, result);
+            } catch (ProviderException | ToolException exception) {
+                log.warn("工具执行失败 run={} tool={}", runId, run.getTool(), exception);
+                failQuietly(runId, started, exception.getMessage());
+            } catch (SessionConflictException exception) {
+                // 会话被用户或其他任务改过：不覆盖对方结果，任务以可读原因失败
+                log.warn("会话写入冲突 run={}：{}", runId, exception.getMessage());
+                failQuietly(runId, started, exception.getMessage());
+            } catch (IllegalStateException exception) {
+                // 状态被其他执行者推进过，例如重复投递；不覆盖已有结果
+                log.warn("任务状态冲突，跳过 run={}：{}", runId, exception.getMessage());
+            } catch (Exception exception) {
+                log.error("工具执行异常 run={} tool={}", runId, run.getTool(), exception);
+                failQuietly(runId, started, "执行失败，请重试");
             }
-
-            Map<String, Object> result = handler.execute(run);
-            // 先写回会话再标记成功：SSE 终态到达时前端能读到新画布
-            recorder.record(run, result);
-            runs.succeed(runId, result);
-        } catch (ProviderException | ToolException exception) {
-            log.warn("工具执行失败 run={} tool={}", runId, run.getTool(), exception);
-            failQuietly(runId, started, exception.getMessage());
-        } catch (SessionConflictException exception) {
-            // 会话被用户或其他任务改过：不覆盖对方结果，任务以可读原因失败
-            log.warn("会话写入冲突 run={}：{}", runId, exception.getMessage());
-            failQuietly(runId, started, exception.getMessage());
-        } catch (IllegalStateException exception) {
-            // 状态被其他执行者推进过，例如重复投递；不覆盖已有结果
-            log.warn("任务状态冲突，跳过 run={}：{}", runId, exception.getMessage());
-        } catch (Exception exception) {
-            log.error("工具执行异常 run={} tool={}", runId, run.getTool(), exception);
-            failQuietly(runId, started, "执行失败，请重试");
-        } finally {
-            unlock(lockKey);
         }
 
         continuePlanQuietly(runId);
@@ -123,25 +121,6 @@ public class ToolRunExecutor {
             agent.continuePlan(runId);
         } catch (RuntimeException exception) {
             log.warn("继续 Agent 计划失败 run={}", runId, exception);
-        }
-    }
-
-    private boolean lock(String key) {
-        try {
-            return Boolean.TRUE.equals(
-                    redis.opsForValue().setIfAbsent(key, "1", LOCK_TTL));
-        } catch (RuntimeException exception) {
-            // Redis 锁不可用时按单 worker 处理，避免任务卡在 queued
-            log.warn("获取任务锁失败，继续执行：{}", key, exception);
-            return true;
-        }
-    }
-
-    private void unlock(String key) {
-        try {
-            redis.delete(key);
-        } catch (RuntimeException exception) {
-            log.warn("释放任务锁失败：{}", key, exception);
         }
     }
 

@@ -180,5 +180,5 @@ scrape_configs:
 ## 已知边界
 
 1. 仓库只暴露指标与健康端点，未内置 Prometheus/Grafana/告警规则；接入现成监控栈时按上面的指标建看板。
-2. 消费者名已按 hostname+pid 自动唯一，可直接 `--scale app=3`（SSE 走 Redis Pub/Sub，任意实例都能推给订阅方）。剩余限制：执行锁固定 10 分钟无续期，超长任务可能被重复执行；`RunRecovery` 每个实例都会扫描，重复投递由执行幂等兜底，多实例时可考虑只让一个实例扫描。
+2. 消费者名已按 hostname+pid 自动唯一，执行锁是带 token 的 10 分钟租约并在执行期间续期，可直接 `--scale app=3`（SSE 走 Redis Pub/Sub，任意实例都能推给订阅方）。剩余限制：`RunRecovery` 每个实例都会扫描，重复投递由执行幂等兜底，多实例时可考虑只让一个实例扫描。
 3. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

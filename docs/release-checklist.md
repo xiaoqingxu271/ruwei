@@ -52,7 +52,7 @@
 | `/api/health` storage 报错 | MinIO 容器状态、`MINIO_ROOT_*` 与 `S3_*` 是否一致、卷权限 |
 | 生成接口 503 | Redis 是否启动、`REDIS_URL`、`retouch:runs` 流与消费者组 |
 | 任务卡 queued | RunRecovery 日志、消费者是否存活、队列 pending 指标 |
-| 任务卡 running | 执行锁 `lock:run:{id}` 是否残留、`RunRecovery` 15 分钟补偿是否触发 |
+| 任务卡 running | 执行锁 `lock:run:{id}` 是否仍在续期（键是否存在）、`RunRecovery` 15 分钟补偿是否触发 |
 | SSE 不更新 | Nginx `proxy_buffering off`、读超时、云负载均衡是否缓冲 |
 | 图片 403 | MinIO 签名 Host 与浏览器访问地址不一致（`S3_PUBLIC_ENDPOINT*`） |
 | 登录后立刻 401 | HTTPS 下 `COOKIE_SECURE`、Cookie 域名、反向代理 `X-Forwarded-Proto` |

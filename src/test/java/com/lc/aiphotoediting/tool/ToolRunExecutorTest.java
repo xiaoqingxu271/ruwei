@@ -11,13 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,10 +33,10 @@ class ToolRunExecutorTest {
     private ToolRunService runs;
 
     @Mock
-    private StringRedisTemplate redis;
+    private RunLock lock;
 
     @Mock
-    private ValueOperations<String, String> values;
+    private RunLock.Lease lease;
 
     @Mock
     private SessionRunRecorder recorder;
@@ -60,7 +58,7 @@ class ToolRunExecutorTest {
     void reportsBusyWhenAnotherWorkerHoldsTheLock() {
         ToolRun run = queuedRun();
         when(runs.load(runId)).thenReturn(run);
-        lockResult(false);
+        when(lock.acquire(lockKey)).thenReturn(Optional.empty());
 
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.BUSY);
 
@@ -75,7 +73,7 @@ class ToolRunExecutorTest {
         ToolRun run = queuedRun();
         Map<String, Object> result = Map.of("asset_ids", List.of("a"));
         when(runs.load(runId)).thenReturn(run);
-        lockResult(true);
+        lockAcquired();
         when(handler.execute(run)).thenReturn(result);
 
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
@@ -84,14 +82,14 @@ class ToolRunExecutorTest {
         verify(recorder).record(run, result);
         verify(runs).succeed(runId, result);
         verify(agent).continuePlan(runId);
-        verify(redis).delete(lockKey);
+        verify(lease).close();
     }
 
     @Test
     void marksFailedHandlerAsExecutedSoTheMessageCanBeAcked() {
         ToolRun run = queuedRun();
         when(runs.load(runId)).thenReturn(run);
-        lockResult(true);
+        lockAcquired();
         when(handler.execute(run)).thenThrow(new ToolException("模型超时"));
 
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
@@ -104,7 +102,7 @@ class ToolRunExecutorTest {
     void failsTheRunWhenTheSessionWasModifiedConcurrently() {
         ToolRun run = queuedRun();
         when(runs.load(runId)).thenReturn(run);
-        lockResult(true);
+        lockAcquired();
         when(handler.execute(run)).thenReturn(Map.of());
         doThrow(new SessionConflictException(new IllegalStateException("stale")))
                 .when(recorder).record(eq(run), any());
@@ -125,7 +123,7 @@ class ToolRunExecutorTest {
         assertThat(executor().execute(runId))
                 .isEqualTo(ToolRunExecutor.Outcome.ALREADY_FINISHED);
 
-        verify(redis, never()).opsForValue();
+        verify(lock, never()).acquire(any());
     }
 
     @Test
@@ -134,21 +132,19 @@ class ToolRunExecutorTest {
 
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.MISSING);
 
-        verify(redis, never()).opsForValue();
+        verify(lock, never()).acquire(any());
     }
 
     private ToolRunExecutor executor() {
         when(handler.tool()).thenReturn("generate_image");
-        return new ToolRunExecutor(runs, redis, recorder, agent, metrics, List.of(handler));
+        return new ToolRunExecutor(runs, lock, recorder, agent, metrics, List.of(handler));
     }
 
     private ToolRun queuedRun() {
         return new ToolRun(userId, null, "generate_image", Map.of());
     }
 
-    private void lockResult(boolean acquired) {
-        when(redis.opsForValue()).thenReturn(values);
-        when(values.setIfAbsent(eq(lockKey), eq("1"), eq(Duration.ofMinutes(10))))
-                .thenReturn(acquired);
+    private void lockAcquired() {
+        when(lock.acquire(lockKey)).thenReturn(Optional.of(lease));
     }
 }

@@ -190,7 +190,7 @@ app.image.agnes.api-key=你的 Key
 - 放大请求体：`asset_id`（必填）、`scale`（2–4，默认 2）；当前为本地双三次插值，不调用模型
 - 编辑与放大都返回同样的 `RunOut`，并通过 `/api/runs/{id}` 或 SSE 查看进度与结果；产物 `kind=generated`、`source=tool`
 - 响应字段：`id`、`tool`、`status`、`progress`、`stage`、`error`、`prompt`、`candidates`、`result`
-- 任务投递到 Redis Stream `retouch:runs`，消费者组 `workers`；消费前检查终态，并用 `lock:run:{id}` 防止并发重复执行
+- 任务投递到 Redis Stream `retouch:runs`，消费者组 `workers`；消费前检查终态，并用 `lock:run:{id}` 的带 token 租约防止并发重复执行（执行中续期、按 token 条件释放）
 - 消息只在确定已处理（执行完成、已终态、任务不存在）后 ACK；锁被其他 worker 持有或临时故障时保留消息，等待重新认领
 - 未 ACK 的旧消息在 60 秒后通过 `XPENDING` + `XCLAIM` 认领（兼容 Redis 5，无 `XAUTOCLAIM`）
 - 断点恢复：启动时与每 60 秒扫描一次——`queued` 超过 30 秒重新投递；`running` 超过 15 分钟且执行锁已消失时放回 `queued` 再投递；同一任务最多恢复 3 次，超过直接标记失败并给出中文原因
@@ -327,4 +327,4 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 取消计划时撤销已排队任务；重复回调不重复执行
 - [x] Agent 质量评测（工具序列 + alpha IoU / MAE / PSNR / contain）
 
-教程第 1–10 章已完成。后续可选加固：多实例消费者命名与执行锁续期、Prometheus/Grafana 看板、镜像推送与 CD。
+教程第 1–10 章已完成。后续可选加固：Prometheus/Grafana 看板、镜像推送与 CD、`RunRecovery` 多实例时只让一个实例扫描。
