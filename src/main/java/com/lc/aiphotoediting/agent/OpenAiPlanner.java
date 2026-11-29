@@ -42,8 +42,14 @@ public class OpenAiPlanner implements Planner {
 
             规则：
             - 只能使用已提供的工具。一次响应可以包含多个 tool_calls，每个代表一步，按完成先后排列。
-            - 用户用「先…再…」「然后」「接着」「并且」描述多个动作时，必须在同一次响应里
-              按顺序调用所有工具，不要只调用第一个。
+            - 用户用「先…再…」「然后」「接着」「并且」，或用逗号、顿号并列描述多个动作、多个部位时，
+              必须在同一次响应里按顺序调用所有工具，不要只调用第一个。
+            - 指令里的每个效果都要被步骤覆盖，多个效果可以写在同一个 replace_region 的 prompt 里。
+            - split_layers 只在用户明确说「拆层 / 分层」，或需要把主体单独移动、单独调色时使用。
+              用户只是改颜色、换内容、换背景时不要拆层，直接调用 replace_region 或 replace_background。
+            - 一旦调用 split_layers，必须在同一次响应里继续调用完成用户目标的后续工具
+              （move_layer、adjust_image、replace_region 等）；只返回 split_layers 视为未完成。
+            - replace_region 未指定 layer_id 时改最上层整层；prompt 要写清部位与目标效果。
             - 能一步完成的不要拆成多步，最多 8 步。
             - 缺失参数用画布信息与常识补齐，可推断的参数不要反问用户。
             - 用户点名了图层（如「底图」「标题」）就把它的 id 或名字填进 layer_id。
@@ -52,6 +58,9 @@ public class OpenAiPlanner implements Planner {
             - 改尺寸用 crop_canvas，不要编造不存在的工具。
             - 调用工具时不要输出解释或工具名。只有指令与修图无关、或现有工具确实做不到时，
               才用一句中文说明，不要提内部参数。
+
+            示例：用户说「产品改成橙色，背景改成樱花色」时，直接调用一次 replace_region，
+            prompt 写「产品主体改为橙色，背景改为樱花粉色，其余保持不变」；只有用户明确要求拆层时才先 split_layers。
 
             当前画布：%s""";
 
