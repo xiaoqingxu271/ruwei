@@ -268,6 +268,7 @@ app.image.agnes.api-key=你的 Key
 - 单步计划立即执行；多步计划先落为 `queued`，用户确认后按顺序执行，每步创建 `tool_runs` 并写 `edit_history`
 - 计划落库前整体校验：步数 ≤ 8、步骤 id 唯一、工具已注册、参数按 schema、依赖存在且无环；有问题整轮 `failed`，不执行任何步骤
 - `needs_approval` 工具（`replace_background`、`expand_canvas`）在计划里进入 `waiting`，单步也要确认；确认后 `waiting → pending` 并标记 `approved`，步骤返回 `needs_approval` 供界面显示「需确认」
+- 确认/重试先以乐观锁原子占用这一轮（`agent_runs.version`）再提交步骤；并发点击只有一个请求会执行，其余返回 409
 - 取消计划时先把已提交的 `queued/running` 任务置为 `canceled`，再取消剩余步骤
 - 异步步骤提交后本轮停在 `running`，任务终态由 `ToolRunExecutor` 回调 `continuePlan` 回填步骤并继续后续步骤；同一回调重复到达不会重复执行
 - 步骤状态随执行实时写回 `agent_runs.plan`，刷新后按落库状态恢复；失败的步骤返回可读错误，可重试

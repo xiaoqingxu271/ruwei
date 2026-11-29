@@ -7,6 +7,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -53,6 +54,13 @@ public class AgentTurn {
 
     @Column(columnDefinition = "text")
     private String error;
+
+    /**
+     * 并发确认/重试同一轮时，只有第一个请求能占用；后到者得到乐观锁冲突。
+     */
+    @Version
+    @Column(nullable = false)
+    private long version;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

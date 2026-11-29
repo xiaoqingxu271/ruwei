@@ -149,6 +149,8 @@ public class AgentService {
         AgentPlan.approve(plan);
         turn.setPlan(plan);
         turn.setStatus(RunStatus.running);
+        // 先原子占用这一轮，再提交步骤；并发确认的后到者在这里失败，不会重复执行
+        turn = turns.saveAndFlush(turn);
         return execute(turn, userId);
     }
 
@@ -163,7 +165,7 @@ public class AgentService {
         turn.setPlan(plan);
         turn.setStatus(RunStatus.canceled);
         turn.setReply("已取消，剩余步骤未执行。");
-        return save(turn);
+        return TurnOut.of(turns.saveAndFlush(turn), registry);
     }
 
     /**
@@ -211,6 +213,8 @@ public class AgentService {
         turn.setPlan(plan);
         turn.setStatus(RunStatus.running);
         turn.setError(null);
+        // 与确认相同：先占用再执行，重复点击重试只会有一个请求真正跑步骤
+        turn = turns.saveAndFlush(turn);
         return execute(turn, userId);
     }
 

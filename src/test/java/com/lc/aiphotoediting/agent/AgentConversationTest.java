@@ -545,6 +545,28 @@ class AgentConversationTest {
     }
 
     @Test
+    void staleTurnCopyCannotOverwriteTheClaimedOne() throws Exception {
+        Cookie session = register();
+        String sessionId = newSession(session);
+        String turn = send(session, sessionId, "先水平翻转，再旋转90度")
+                .andReturn().getResponse().getContentAsString();
+        UUID turnId = UUID.fromString(JsonPath.read(turn, "$.id"));
+
+        AgentTurn claimed = turns.findById(turnId).orElseThrow();
+        AgentTurn stale = turns.findById(turnId).orElseThrow();
+        claimed.setStatus(com.lc.aiphotoediting.run.RunStatus.running);
+        turns.saveAndFlush(claimed);
+
+        stale.setStatus(com.lc.aiphotoediting.run.RunStatus.running);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> turns.saveAndFlush(stale))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+
+        org.assertj.core.api.Assertions.assertThat(turns.findById(turnId).orElseThrow().getStatus())
+                .isEqualTo(com.lc.aiphotoediting.run.RunStatus.running);
+    }
+
+    @Test
     void rejectsUnknownTurnAndInvalidActions() throws Exception {
         Cookie session = register();
         String sessionId = newSession(session);

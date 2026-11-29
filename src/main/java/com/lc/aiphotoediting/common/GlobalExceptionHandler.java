@@ -26,6 +26,7 @@ import com.lc.aiphotoediting.storage.StorageException;
 import com.lc.aiphotoediting.tool.ToolParamException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -180,6 +181,16 @@ public class GlobalExceptionHandler {
     public ErrorResponse sessionConflict(SessionConflictException exception) {
         log.warn("会话写入冲突", exception);
         return new ErrorResponse(exception.getMessage());
+    }
+
+    /**
+     * 并发确认/重试、异步续跑等写同一行时由乐观锁拒绝；调用方刷新后即可看到最新状态。
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse optimisticConflict(OptimisticLockingFailureException exception) {
+        log.warn("并发写冲突", exception);
+        return new ErrorResponse("操作冲突，请刷新后重试");
     }
 
     @ExceptionHandler(EmptySelectionException.class)
