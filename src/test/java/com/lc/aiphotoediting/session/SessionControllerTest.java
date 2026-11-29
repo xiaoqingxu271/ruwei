@@ -58,6 +58,15 @@ class SessionControllerTest {
     }
 
     @Test
+    void rejectsMalformedPathIdsWithBadRequest() throws Exception {
+        Cookie session = register();
+
+        mvc.perform(get("/api/sessions/not-a-uuid").cookie(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("请求参数格式不正确"));
+    }
+
+    @Test
     void createsSessionWithBaseLayer() throws Exception {
         Cookie session = register();
         String assetId = upload(session, png(640, 480));
