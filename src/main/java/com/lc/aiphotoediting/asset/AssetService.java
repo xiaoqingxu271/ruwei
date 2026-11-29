@@ -1,5 +1,6 @@
 package com.lc.aiphotoediting.asset;
 
+import com.lc.aiphotoediting.config.ImageWorkGuard;
 import com.lc.aiphotoediting.storage.StorageService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -20,15 +21,19 @@ public class AssetService {
     private final AssetRepository assets;
     private final StorageService storage;
     private final ImageProbe probe;
+    private final ImageWorkGuard guard;
 
-    public AssetService(AssetRepository assets, StorageService storage, ImageProbe probe) {
+    public AssetService(AssetRepository assets, StorageService storage, ImageProbe probe,
+                        ImageWorkGuard guard) {
         this.assets = assets;
         this.storage = storage;
         this.probe = probe;
+        this.guard = guard;
     }
 
     public Asset createFromBytes(UUID userId, byte[] data, AssetKind kind, AssetSource source) {
-        ImageMeta meta = probe.probe(data);
+        // 解码大图占内存最多，放进全局配额里，避免并发上传把堆打满
+        ImageMeta meta = guard.run(() -> probe.probe(data));
         UUID id = UUID.randomUUID();
         String key = "users/%s/%s.%s".formatted(userId, id, meta.extension());
 

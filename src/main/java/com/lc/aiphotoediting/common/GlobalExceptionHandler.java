@@ -12,6 +12,7 @@ import com.lc.aiphotoediting.auth.InvalidCredentialsException;
 import com.lc.aiphotoediting.auth.UsernameTakenException;
 import com.lc.aiphotoediting.canvas.CanvasToolException;
 import com.lc.aiphotoediting.common.TooManyRequestsException;
+import com.lc.aiphotoediting.pixels.ImageBusyException;
 import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.session.CannotRedoException;
@@ -247,6 +248,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AsyncRequestNotUsableException.class)
     public void clientDisconnected(AsyncRequestNotUsableException exception) {
         log.debug("客户端已断开 SSE 连接", exception);
+    }
+
+    @ExceptionHandler(ImageBusyException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse imageBusy(ImageBusyException exception) {
+        log.warn("图片处理配额已满，拒绝请求");
+        return new ErrorResponse(exception.getMessage());
     }
 
     @ExceptionHandler(StorageException.class)

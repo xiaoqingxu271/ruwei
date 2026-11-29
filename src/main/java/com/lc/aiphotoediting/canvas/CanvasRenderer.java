@@ -2,6 +2,7 @@ package com.lc.aiphotoediting.canvas;
 
 import com.lc.aiphotoediting.asset.Asset;
 import com.lc.aiphotoediting.asset.AssetService;
+import com.lc.aiphotoediting.config.ImageWorkGuard;
 import com.lc.aiphotoediting.storage.StorageService;
 import org.springframework.stereotype.Component;
 
@@ -28,10 +29,12 @@ public class CanvasRenderer {
 
     private final AssetService assets;
     private final StorageService storage;
+    private final ImageWorkGuard guard;
 
-    public CanvasRenderer(AssetService assets, StorageService storage) {
+    public CanvasRenderer(AssetService assets, StorageService storage, ImageWorkGuard guard) {
         this.assets = assets;
         this.storage = storage;
+        this.guard = guard;
     }
 
     public byte[] render(UUID userId, LayerDocument document) {
@@ -50,6 +53,11 @@ public class CanvasRenderer {
      */
     public byte[] render(UUID userId, LayerDocument document, Color background,
                          boolean includeText) {
+        return guard.run(() -> renderNow(userId, document, background, includeText));
+    }
+
+    private byte[] renderNow(UUID userId, LayerDocument document, Color background,
+                             boolean includeText) {
         BufferedImage canvas = new BufferedImage(
                 Math.max(1, document.width()),
                 Math.max(1, document.height()),
