@@ -95,6 +95,7 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 密钥只从被 gitignore 的 `.env` 注入，不写进 Dockerfile、compose 默认值或文档；`JWT_SECRET` 缺失时 compose 直接报错。
 - `models/` 整目录只读挂载，不 COPY 完整模型进镜像（176 MB 且已 gitignore）；没有完整版时应用自动回退 `u2netp.onnx`。
 - 公网入口只走 Nginx，`app` 端口只绑定 `127.0.0.1`。改 Nginx 时不要删 SSE 的 `proxy_buffering off`、`proxy_read_timeout 660s` 与 `X-Accel-Buffering: no`。
+- 生产 profile 关闭 springdoc（`/api/docs`、`/api/openapi.json` 返回 404）；不要让 Swagger 在公网可达。
 - HTTPS 用 `docker-compose.tls.yml` 叠加，强制 `COOKIE_SECURE=true` 并启用 HSTS；证书放 gitignore 的 `deploy/certs/`。
 - HTTPS 下图片必须与页面同源：走 Nginx `/retouch/` 代理 MinIO，`S3_PUBLIC_ENDPOINT_TLS` 用证书域名；转发 MinIO 时必须保留原始 Host，否则签名校验失败。
 

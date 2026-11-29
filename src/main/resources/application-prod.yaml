@@ -8,3 +8,10 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   flyway:
     clean-disabled: true
+
+# 生产不暴露 OpenAPI 文档与 Swagger UI，避免把内部接口和参数结构公开
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
