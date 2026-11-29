@@ -172,6 +172,7 @@ docker compose --profile deploy --profile observability up -d
 | `IMAGE_PROVIDER` / `AGNES_API_KEY` | 默认 `mock`；配置 Key 后调用真实模型 |
 | `MATTING_PROVIDER` | `auto`（默认，完整版 → 轻量版 → 本地抠图）或 `corner` |
 | `QUEUE_CONSUMER` | 消费者名；默认按 hostname+pid 自动生成，多副本无需手工配置，同一主机多进程可显式覆盖 |
+| `APP_IMAGE` | 应用镜像；本地构建默认 `ai-photo-editing:local`，CD 时设为 GHCR 的 tag |
 
 不要把这些密钥写进 Dockerfile、compose 默认值或提交到仓库；统一放 `.env`（被 gitignore）或部署平台的环境变量。证书同样不入库。
 
@@ -191,12 +192,34 @@ docker compose --profile deploy --profile observability up -d
 | `backend` | MySQL 8 + Redis 5 service，MinIO 用 `docker run` 启动到 7313，执行 `sh ./mvnw -B test`，上传 surefire 报告 |
 | `frontend` | `npm ci` + `npm run build`（Node 24） |
 | `deploy-config` | `docker compose config`（基础与 TLS 叠加）、两个 Nginx 配置的 `nginx -t`（自签临时证书）、`promtool check config/rules`、Grafana 看板 JSON 校验 |
-| `image` | 非 PR 时用 Buildx 构建镜像并复用 GHA 缓存，不推送 |
+| `image` | 非 PR 时用 Buildx 构建并推送 GHCR（分支名 / `sha-` / `latest` / 语义化版本标签） |
+| `release` | push `v*` tag 时创建 GitHub Release，附镜像标签说明 |
 
 - `mvnw` 在仓库中没有可执行位，CI 用 `sh ./mvnw`；本地 Git Bash 仍可直接 `./mvnw`。
 - 部署配置 job 依赖服务名可解析：`nginx -t` 用 `--add-host app:127.0.0.1 --add-host minio:127.0.0.1`。
-- 需要推送镜像到 GHCR 时，给 `image` job 加 `permissions: packages: write`、`docker/login-action`，并把 `push` 改为 `true`；当前默认不发布。
 - 上线前逐项核对 `docs/release-checklist.md`（备份、证书、迁移、冒烟、回滚）。
+
+## 镜像发布与 CD
+
+镜像推到 `ghcr.io/<owner>/<repo>`：
+
+| 触发 | 镜像标签 |
+| --- | --- |
+| push 到 `main` / `master` | 分支名、`sha-<commit>`；默认分支另有 `latest` |
+| push `v1.2.3` tag | `1.2.3`、`sha-<commit>`，并创建 GitHub Release |
+
+- 包默认是 private。服务器拉取前用带 `read:packages` 的 PAT 登录，或在包设置里改为 public。
+- 服务器按 tag 部署（TLS 再叠加 `docker-compose.tls.yml`）：
+
+  ```bash
+  echo "$GHCR_TOKEN" | docker login ghcr.io -u <用户名> --password-stdin
+  export APP_IMAGE=ghcr.io/<owner>/<repo>:1.2.3
+  docker compose --profile deploy pull app
+  docker compose --profile deploy up -d --no-build
+  ```
+
+- 回滚把 `APP_IMAGE` 换成上一个 tag，重复 `pull` + `up -d --no-build`；数据库迁移仍按上线清单处理。
+- 仓库没有内置自动 SSH 部署任务，避免绑定特定服务器；需要全自动 CD 时，在 CI 增加受保护的 `deploy` job 或接入 ArgoCD/部署平台。
 
 ## 已知边界
 

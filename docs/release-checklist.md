@@ -24,6 +24,14 @@
   docker compose -f docker-compose.yml -f docker-compose.tls.yml --profile deploy up -d --build
   ```
 
+  或使用 CI 发布的镜像（tag 部署，不重新构建）：
+
+  ```bash
+  export APP_IMAGE=ghcr.io/<owner>/<repo>:<tag>
+  docker compose --profile deploy pull app
+  docker compose --profile deploy up -d --no-build
+  ```
+
 - [ ] 观察启动日志：`docker compose logs -f app | tail -100`，确认 Flyway 成功、消费者启动、无重复报错。
 - [ ] 等待健康：`docker compose --profile deploy ps`，app 为 healthy；`curl -s localhost:8080/actuator/health` 返回 UP。
 - [ ] 检查依赖：`/api/health` 的 database/storage/redis 均为 ok；S3 签名地址可打开。

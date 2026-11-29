@@ -96,7 +96,8 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 
 ### CI
 
-- `.github/workflows/ci.yml`：后端测试起 MySQL/Redis service，并用 `docker run` 起 MinIO（映射 7313，匹配默认 `S3_ENDPOINT`）；前端 `npm ci && npm run build`；部署 job 跑 `docker compose config` 与两个 Nginx 配置的 `nginx -t`；镜像 job 只在非 PR 运行且不推送。
+- `.github/workflows/ci.yml`：后端测试起 MySQL/Redis service，并用 `docker run` 起 MinIO（映射 7313，匹配默认 `S3_ENDPOINT`）；前端 `npm ci && npm run build`；部署 job 跑 `docker compose config`、两个 Nginx 配置的 `nginx -t`、`promtool` 与看板 JSON 校验；镜像 job 在非 PR 时推送 GHCR（分支/sha/latest/版本标签），`v*` tag 另建 Release。
+- CD 通过 `APP_IMAGE` 指定 GHCR 标签后 `pull app` + `up -d --no-build`；不要给 app 服务写死镜像地址，也不要自动部署到未配置的服务器。
 - `mvnw` 没有可执行位，CI 里用 `sh ./mvnw`，不要改成 `./mvnw`。
 - 新增部署相关文件必须同步进 `deploy-config` job，否则等于没校验；新增环境变量要同步 `.env.example` 和文档。
 - 发布流程以 `docs/release-checklist.md` 为准；Flyway 只向前，回滚必须准备 SQL 与备份，不使用 `flyway clean`。

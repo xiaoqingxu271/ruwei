@@ -59,6 +59,8 @@ services:
 
   app:
     profiles: ["deploy"]
+    # 本地 build 会打成 ai-photo-editing:local；CD 时用 APP_IMAGE 指定 GHCR 标签并 --no-build
+    image: ${APP_IMAGE:-ai-photo-editing:local}
     build:
       context: .
     depends_on:

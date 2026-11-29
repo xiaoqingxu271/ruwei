@@ -84,7 +84,7 @@ HTTPS：把证书放到 `deploy/certs/`，然后叠加 `docker-compose.tls.yml` 
 
 监控：`/actuator/health` 给编排探活（只有状态），`/actuator/prometheus` 提供队列积压、任务数量与耗时等指标，仅容器网络/回环可访问；Nginx 只放行健康检查。可选 `--profile observability` 会启动 Prometheus + Grafana（看板与告警自动导入，端口仅绑定回环），说明见 `docs/deployment.md`。
 
-CI：`.github/workflows/ci.yml` 跑后端测试（MySQL/Redis/MinIO）、前端构建、Compose/Nginx 配置校验与镜像构建；上线前按 `docs/release-checklist.md` 核对备份、证书、迁移与回滚。
+CI：`.github/workflows/ci.yml` 跑后端测试（MySQL/Redis/MinIO）、前端构建、Compose/Nginx/Prometheus 配置校验；主分支与 tag 会构建并推送 GHCR 镜像，`v*` tag 同时创建 Release。服务器通过 `APP_IMAGE` 拉取指定 tag 部署；上线前按 `docs/release-checklist.md` 核对备份、证书、迁移与回滚。
 
 ### 界面与设计系统
 
