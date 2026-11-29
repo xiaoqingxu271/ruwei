@@ -271,6 +271,7 @@ app.image.agnes.api-key=你的 Key
 - 确认/重试先以乐观锁原子占用这一轮（`agent_runs.version`）再提交步骤；并发点击只有一个请求会执行，其余返回 409
 - 取消计划时先把已提交的 `queued/running` 任务置为 `canceled`，再取消剩余步骤
 - 异步步骤提交后本轮停在 `running`，任务终态由 `ToolRunExecutor` 回调 `continuePlan` 回填步骤并继续后续步骤；同一回调重复到达不会重复执行
+- 进程崩溃或补偿扫描把步骤任务判死后，`AgentRecovery` 会随补偿轮询把引用终态任务的计划回填并继续，不会永远停在 `running`
 - 步骤状态随执行实时写回 `agent_runs.plan`，刷新后按落库状态恢复；失败的步骤返回可读错误，可重试
 - 发送时读取当前选区，把 `mask_asset_id` 钉进所有带该参数的计划步骤；第一步执行后 revision 会变，后续步骤靠显式 id 继续使用同一张遮罩
 - 规划模型不可用、返回未知工具或非法参数时不会污染会话：本轮落为 `failed` 或直接给出中文说明
@@ -311,6 +312,7 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] Flyway `tool_runs` 表 + 单向状态机
 - [x] Redis Streams 队列与 Worker 消费（终态幂等、执行锁、未 ACK 认领）
 - [x] 队列断点恢复（锁占用不误 ACK、queued/running 补偿扫描、最多恢复 3 次）
+- [x] Agent 计划补偿：同一轮补偿扫描把引用终态任务的步骤回填，计划不会永远停在 running
 - [x] `POST /api/generations`、`POST /api/edits`、`POST /api/upscales`、`GET /api/runs/{id}`、`GET /events/runs/{id}` SSE
 - [x] Mock 模式下创作页 → 进度 → 四宫格候选图全链路
 - [x] Agnes 真实图像模型接入（文生图 / 图生图、比例映射、交付尺寸归一化）

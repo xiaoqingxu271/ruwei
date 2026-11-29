@@ -48,13 +48,16 @@ class RunRecoveryTest {
     @Mock
     private ValueOperations<String, String> values;
 
+    @Mock
+    private com.lc.aiphotoediting.agent.AgentRecovery agentRecovery;
+
     private RunRecovery recovery;
 
     @BeforeEach
     void setUp() {
         QueueProperties properties = new QueueProperties(
                 true, true, "retouch-test:runs", "workers", "test-worker", 2000);
-        recovery = new RunRecovery(runs, service, queue, redis, properties);
+        recovery = new RunRecovery(runs, service, queue, redis, properties, agentRecovery);
     }
 
     @Test
@@ -117,6 +120,13 @@ class RunRecoveryTest {
         recovery.recoverOnce();
 
         verify(queue).enqueue(id);
+    }
+
+    @Test
+    void alsoReconcilesAgentPlansAfterRunRecovery() {
+        recovery.recoverOnce();
+
+        verify(agentRecovery).recoverOnce();
     }
 
     @Test

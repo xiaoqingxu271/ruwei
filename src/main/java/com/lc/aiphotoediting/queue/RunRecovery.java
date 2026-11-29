@@ -1,5 +1,6 @@
 package com.lc.aiphotoediting.queue;
 
+import com.lc.aiphotoediting.agent.AgentRecovery;
 import com.lc.aiphotoediting.config.QueueProperties;
 import com.lc.aiphotoediting.run.RunStatus;
 import com.lc.aiphotoediting.run.ToolRun;
@@ -65,6 +66,7 @@ public class RunRecovery implements SmartLifecycle {
     private final RunQueue queue;
     private final StringRedisTemplate redis;
     private final QueueProperties properties;
+    private final AgentRecovery agentRecovery;
     private final String leaderToken = UUID.randomUUID().toString();
 
     private volatile boolean running;
@@ -72,12 +74,14 @@ public class RunRecovery implements SmartLifecycle {
     private Thread thread;
 
     public RunRecovery(ToolRunRepository runs, ToolRunService service, RunQueue queue,
-                       StringRedisTemplate redis, QueueProperties properties) {
+                       StringRedisTemplate redis, QueueProperties properties,
+                       AgentRecovery agentRecovery) {
         this.runs = runs;
         this.service = service;
         this.queue = queue;
         this.redis = redis;
         this.properties = properties;
+        this.agentRecovery = agentRecovery;
     }
 
     @Override
@@ -139,6 +143,7 @@ public class RunRecovery implements SmartLifecycle {
         Instant now = Instant.now();
         requeueStaleQueued(now);
         recoverAbandonedRunning(now);
+        agentRecovery.recoverOnce();
     }
 
     private boolean acquireOrRenewLeadership() {

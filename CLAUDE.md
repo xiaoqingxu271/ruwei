@@ -71,6 +71,7 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 消费前先查 `tool_runs.status`，终态直接跳过；再用 `lock:run:{id}` 的带 token 租约防止并发重复执行：TTL 10 分钟、执行中每 2 分钟用 Lua 比对 token 续期，释放同样按 token 条件删除。不要退回固定值 `SET NX EX` + 无条件 `DEL`，否则长任务会被重复执行或误删他人的锁。
 - **ACK 只在确定已处理时发送**：`ToolRunExecutor.Outcome` 为 `BUSY`（锁被占用）或遇到临时异常时保留消息，交给 `XCLAIM` 重试，不能因锁占用把消息 ACK 掉。
 - `RunRecovery` 启动时与每 60 秒补偿一次：`queued` 超过 30 秒重新投递；`running` 超过 15 分钟且锁不存在时 `recover` 回 `queued`；同一任务最多恢复 3 次，超过标记失败。
+- 同一轮补偿里由 `AgentRecovery` 回填 Agent 计划：引用终态任务的步骤交给 `continuePlan`；每轮每轮对话只推进一个步骤，不要绕过它直接改计划状态。
 - 补偿扫描用 Redis 租约 `lock:recovery` 选主（TTL 90 秒、每轮续期），多实例只有一个实例扫描；退出时按 token 释放，故障时等 TTL 过期自动接管。
 - 未 ACK 消息用 `XPENDING` + `XCLAIM` 认领（Redis 5 没有 `XAUTOCLAIM`）。
 - 进度走 Pub/Sub 频道 `run:{id}`；SSE 路径固定为 `/events/runs/{id}`（不挂在 `/api` 下），15 秒心跳、10 分钟上限、终态关闭。
