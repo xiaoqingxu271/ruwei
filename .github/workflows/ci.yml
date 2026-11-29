@@ -52,13 +52,14 @@ jobs:
           java-version: "21"
           cache: maven
 
-      # GitHub Actions 的 services 不能给 MinIO 传 server /data，单独用 docker run 启动
+      # GitHub Actions 的 services 不能给 S3 服务传 server /data，单独用 docker run 启动；
+      # MinIO 官方镜像已下架，使用社区延续版 pgsty/silo（同样提供 /minio/health/live 与 9000 端口）
       - name: 启动 MinIO
         run: |
           docker run -d --name minio -p 7313:9000 \
             -e MINIO_ROOT_USER=retouch \
             -e MINIO_ROOT_PASSWORD=retouch_dev \
-            minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
+            pgsty/silo:RELEASE.2026-11-12T00-00-00Z server /data
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:7313/minio/health/live >/dev/null; then
               exit 0

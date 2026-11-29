@@ -10,7 +10,7 @@
 | `app` | 本地构建 | `127.0.0.1:7302` | 后端 + 前端静态资源，仅供宿主机调试 |
 | `mysql` | `mysql:8.0` | `127.0.0.1:3306` | 数据库，Flyway 自动迁移 |
 | `redis` | `redis:5.0` | `127.0.0.1:6379` | Streams 任务队列 + Pub/Sub |
-| `minio` | `minio/minio`（`MINIO_IMAGE_TAG` 固定 release） | `127.0.0.1:7313` / `127.0.0.1:7314` | S3 API / 控制台 |
+| `minio` | `pgsty/silo`（MinIO 社区延续版，`MINIO_IMAGE_TAG` 固定 release） | `127.0.0.1:7313` / `127.0.0.1:7314` | S3 API / 控制台 |
 | `prometheus`（可选） | `prom/prometheus:v2.55.1` | `127.0.0.1:9090` | 指标抓取与告警规则 |
 | `grafana`（可选） | `grafana/grafana:11.4.0` | `127.0.0.1:3000` | 预置看板 |
 
@@ -217,7 +217,7 @@ docker compose --profile deploy --profile observability up -d
 | `LOGIN_LIMIT_PER_5M` / `REGISTER_LIMIT_PER_HOUR` | 按客户端 IP 的登录 / 注册频率上限，默认 `10` / `10` |
 | `RUNS_LIMIT_PER_HOUR` / `MAX_ACTIVE_RUNS` | 每用户每小时提交上限（默认 `60`）与同时排队/执行上限（默认 `8`） |
 | `APP_IMAGE` | 应用镜像；本地构建默认 `ai-photo-editing:local`，CD 时设为 GHCR 的 tag |
-| `MINIO_IMAGE_TAG` | MinIO 镜像版本，默认已固定 release；升级前确认发布说明 |
+| `MINIO_IMAGE_TAG` | S3 服务镜像版本（`pgsty/silo`），默认已固定 release；升级前确认 Silo 发布说明 |
 | `BACKUP_RETENTION_DAYS` | `deploy/backup.sh` 保留天数，默认 14 |
 | `ALERT_WEBHOOK_URL` | Alertmanager 通知地址；为空时告警不外发 |
 

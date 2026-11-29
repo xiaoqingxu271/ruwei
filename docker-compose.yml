@@ -59,8 +59,9 @@ services:
     restart: unless-stopped
 
   minio:
-    # 固定 release，避免重建时 latest 漂移；升级前先看 MinIO 发布说明并改这里的默认值
-    image: minio/minio:${MINIO_IMAGE_TAG:-RELEASE.2025-04-22T22-12-26Z}
+    # MinIO 官方镜像 2026-09 已下架，改用社区延续版 pgsty/silo（drop-in：环境变量、命令与 S3 API 不变）。
+    # 固定 release，避免重建时 latest 漂移；升级前先看 Silo 发布说明并改这里的默认值
+    image: pgsty/silo:${MINIO_IMAGE_TAG:-RELEASE.2026-11-12T00-00-00Z}
     logging: *default-logging
     mem_limit: ${MINIO_MEM_LIMIT:-512m}
     command: server /data --console-address ":9001"

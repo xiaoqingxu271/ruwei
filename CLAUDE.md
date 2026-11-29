@@ -118,7 +118,7 @@
 - 监控栈是可选 `observability` profile：Prometheus/Grafana 端口只绑 `127.0.0.1`，`GRAFANA_PASSWORD` 默认值仅限本机；不要直接对公网开放。
 - Alertmanager 不发布宿主机端口，`ALERT_WEBHOOK_URL` 只从 `.env` 注入；模板中的占位 URL 必须保持合法，否则 CI 的 `amtool check-config` 会失败。
 - 备份与证书续期脚本在 `deploy/`（`backup.sh`、`renew-cert.sh`），新增脚本必须同步 CI 的 `sh -n` 检查；备份目录 `backups/` 已 gitignore。
-- MinIO 镜像固定 release（`MINIO_IMAGE_TAG`），不要改回 `latest`；升级时先确认发布说明并在发布记录里写明。
+- MinIO 官方镜像 2026-09 已下架，改用社区延续版 `pgsty/silo`（drop-in：环境变量、`server /data`、S3 API 与磁盘格式不变）。`MINIO_IMAGE_TAG` 固定 release，不要改回 `latest`；升级时先确认 Silo 发布说明并在发布记录里写明。
 - 新增指标时同步 `deploy/observability/alerts.yml` 与 Grafana 看板（`deploy/observability/grafana/dashboards/retouch.json`）；CI 会跑 `promtool check config/rules` 和看板 JSON 校验。
 
 ### CI
