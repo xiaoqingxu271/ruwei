@@ -7,9 +7,18 @@
 #   docker compose up -d mysql redis minio
 name: ai-photo-editing
 
+# 所有服务共用：限制单文件日志大小与数量，避免长期运行把磁盘写满
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "${LOG_MAX_SIZE:-10m}"
+    max-file: "${LOG_MAX_FILE:-3}"
+
 services:
   mysql:
     image: mysql:8.0
+    logging: *default-logging
+    mem_limit: ${MYSQL_MEM_LIMIT:-512m}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
@@ -33,6 +42,8 @@ services:
 
   redis:
     image: redis:5.0
+    logging: *default-logging
+    mem_limit: ${REDIS_MEM_LIMIT:-256m}
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       # Redis 无密码，只允许本机调试访问
@@ -48,6 +59,8 @@ services:
 
   minio:
     image: minio/minio:latest
+    logging: *default-logging
+    mem_limit: ${MINIO_MEM_LIMIT:-512m}
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${S3_ACCESS_KEY:?请先在 .env 设置 S3_ACCESS_KEY}
@@ -63,6 +76,11 @@ services:
 
   app:
     profiles: ["deploy"]
+    logging: *default-logging
+    # JVM 会按这个 cgroup 上限计算 MaxRAMPercentage；大图导出/合成需要留出余量
+    mem_limit: ${APP_MEM_LIMIT:-1g}
+    # 必须大于 spring.lifecycle.timeout-per-shutdown-phase（20s），否则优雅停机被 SIGKILL 截断
+    stop_grace_period: 30s
     # 本地 build 会打成 ai-photo-editing:local；CD 时用 APP_IMAGE 指定 GHCR 标签并 --no-build
     image: ${APP_IMAGE:-ai-photo-editing:local}
     build:
@@ -122,6 +140,8 @@ services:
   nginx:
     profiles: ["deploy"]
     image: nginx:1.27-alpine
+    logging: *default-logging
+    mem_limit: ${NGINX_MEM_LIMIT:-128m}
     depends_on:
       app:
         condition: service_healthy
@@ -143,6 +163,8 @@ services:
   prometheus:
     profiles: ["observability"]
     image: prom/prometheus:v2.55.1
+    logging: *default-logging
+    mem_limit: ${PROMETHEUS_MEM_LIMIT:-256m}
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -158,6 +180,8 @@ services:
   grafana:
     profiles: ["observability"]
     image: grafana/grafana:11.4.0
+    logging: *default-logging
+    mem_limit: ${GRAFANA_MEM_LIMIT:-256m}
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}

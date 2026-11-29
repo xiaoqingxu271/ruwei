@@ -197,6 +197,12 @@ docker compose --profile deploy --profile observability up -d
 
 不要把这些密钥写进 Dockerfile、compose 默认值或提交到仓库；统一放 `.env`（被 gitignore）或部署平台的环境变量。证书同样不入库。
 
+## 资源与日志
+
+- 各服务默认设置了 `mem_limit`（app 1g、MySQL/MinIO 512m、Redis 256m、Nginx 128m），可用 `*_MEM_LIMIT` 环境变量调整；`app` 的 JVM 会按该上限计算堆大小。
+- 容器日志统一 `json-file` 轮转：单文件 10m、保留 3 个（`LOG_MAX_SIZE` / `LOG_MAX_FILE`），避免长期运行写满磁盘。
+- `app` 开启优雅停机（`server.shutdown=graceful`，等待 20 秒），compose 的 `stop_grace_period` 为 30 秒；不要在停机等待结束前强制 SIGKILL。
+
 ## 数据与备份
 
 - `mysql-data`、`minio-data`、`redis-data` 为命名卷。

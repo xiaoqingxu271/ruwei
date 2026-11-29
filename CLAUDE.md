@@ -93,6 +93,7 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - MySQL / Redis / MinIO 的宿主端口只绑 `127.0.0.1`，公网只开 Nginx；不要把 `3306`、`6379`、`7313`、`7314` 直接发布出去。
 - `app` 运行 `prod` profile，连接信息只从环境变量注入；`APP_ENV=production` 时 `ProductionConfigValidator` 会拒绝默认密钥、HTTP Cookie 和 localhost 图片地址，不要用 `development` 绕过生产校验。
 - 密钥只从被 gitignore 的 `.env` 注入，不写进 Dockerfile、compose 默认值或文档；`JWT_SECRET` 缺失时 compose 直接报错。
+- compose 所有服务共享 `x-logging` 轮转与 `mem_limit`；`app` 的 `stop_grace_period`（30s）必须大于 `spring.lifecycle.timeout-per-shutdown-phase`（20s），否则优雅停机会被 SIGKILL 截断。
 - `models/` 整目录只读挂载，不 COPY 完整模型进镜像（176 MB 且已 gitignore）；没有完整版时应用自动回退 `u2netp.onnx`。
 - 公网入口只走 Nginx，`app` 端口只绑定 `127.0.0.1`。改 Nginx 时不要删 SSE 的 `proxy_buffering off`、`proxy_read_timeout 660s` 与 `X-Accel-Buffering: no`。
 - 生产 profile 关闭 springdoc（`/api/docs`、`/api/openapi.json` 返回 404）；不要让 Swagger 在公网可达。

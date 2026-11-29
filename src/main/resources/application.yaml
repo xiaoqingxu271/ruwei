@@ -26,6 +26,8 @@ spring:
   threads:
     virtual:
       enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   jackson:
     property-naming-strategy: SNAKE_CASE
   data:
@@ -38,6 +40,8 @@ server:
   port: 7302
   # 反向代理通过 X-Forwarded-* 还原协议/主机，Cookie 与重定向才能走对域名
   forward-headers-strategy: framework
+  # 停机时先停止接收新请求，SSE/执行中的请求最多等 20 秒
+  shutdown: graceful
 
 app:
   env: ${APP_ENV:development}
