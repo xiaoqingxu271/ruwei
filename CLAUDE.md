@@ -71,6 +71,14 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 进度走 Pub/Sub 频道 `run:{id}`；SSE 路径固定为 `/events/runs/{id}`（不挂在 `/api` 下），15 秒心跳、10 分钟上限、终态关闭。
 - `spring.data.redis.timeout` 必须大于 `XREADGROUP` 的 BLOCK 时间，否则阻塞读会先被客户端判超时。
 
+### 部署（Docker）
+
+- Dockerfile 三阶段：Node 构建前端 → Maven 把 `frontend/dist` 拷进 `src/main/resources/static` 后打包 → JRE 运行。前端只构建一次，不要再起独立的 Nginx 静态容器。
+- 新增前端路由必须同步 `web/SpaController` 与 `SecurityConfig` 的 GET 放行列表，否则刷新页面会 404/401；页面放行、接口仍全部要求登录。
+- Compose 里 `S3_ENDPOINT` 是后端访问 MinIO 的容器内地址，`S3_PUBLIC_ENDPOINT` 是浏览器访问地址；签名 URL 的 Host 必须与浏览器一致，两者不能混用。
+- 密钥只从被 gitignore 的 `.env` 注入，不写进 Dockerfile、compose 默认值或文档；`JWT_SECRET` 缺失时 compose 直接报错。
+- `models/` 整目录只读挂载，不 COPY 完整模型进镜像（176 MB 且已 gitignore）；没有完整版时应用自动回退 `u2netp.onnx`。
+
 ### 数据库约定（MySQL 8.0）
 
 - UUID 主键存 `char(36)`，并设置 `hibernate.type.preferred_uuid_jdbc_type=CHAR`；不要用默认的 `binary(16)`。

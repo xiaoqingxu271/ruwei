@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/retouch?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&rewriteBatchedStatements=true
+    url: ${DB_URL:jdbc:mysql://localhost:3306/retouch?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&rewriteBatchedStatements=true}
     username: ${DB_USERNAME:retouch}
     password: ${DB_PASSWORD:retouch_dev}
     driver-class-name: com.mysql.cj.jdbc.Driver

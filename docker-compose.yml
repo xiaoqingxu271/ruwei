@@ -1,0 +1,110 @@
+# 一键部署：MySQL + Redis + MinIO + 应用（前端静态资源由应用同源托管）
+#
+#   cp .env.example .env    # 修改 JWT_SECRET 等
+#   docker compose --profile deploy up -d --build
+#
+# 只起基础设施（本机开发后端时）：
+#   docker compose up -d mysql redis minio
+name: ai-photo-editing
+
+services:
+  mysql:
+    image: mysql:8.0
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: retouch
+      MYSQL_USER: retouch
+      MYSQL_PASSWORD: ${DB_PASSWORD:-retouch_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-retouch_root_dev}
+    ports:
+      # 只起基础设施、后端在宿主机跑时需要；端口被本机 MySQL 占用时用 MYSQL_PORT=3307
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:5.0
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-retouch}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-retouch_dev}
+    ports:
+      - "${MINIO_PORT:-7313}:9000"
+      - "${MINIO_CONSOLE_PORT:-7314}:9001"
+    volumes:
+      - minio-data:/data
+    restart: unless-stopped
+
+  app:
+    profiles: ["deploy"]
+    build:
+      context: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      APP_ENV: production
+      DB_URL: jdbc:mysql://mysql:3306/retouch?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&rewriteBatchedStatements=true
+      DB_USERNAME: retouch
+      DB_PASSWORD: ${DB_PASSWORD:-retouch_dev}
+      REDIS_URL: redis://redis:6379
+      # 后端走容器网络；浏览器拿到的签名 URL 走宿主机/公网地址（签名包含 Host，必须分开配）
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:7313}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-retouch}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-retouch_dev}
+      S3_BUCKET: ${S3_BUCKET:-retouch}
+      JWT_SECRET: ${JWT_SECRET:?请先复制 .env.example 为 .env 并设置 JWT_SECRET}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      IMAGE_PROVIDER: ${IMAGE_PROVIDER:-mock}
+      AGNES_API_KEY: ${AGNES_API_KEY:-}
+      AGENT_PROVIDER: ${AGENT_PROVIDER:-mock}
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      MATTING_PROVIDER: ${MATTING_PROVIDER:-auto}
+      U2NET_MODEL: ${U2NET_MODEL:-models/u2net.onnx}
+      U2NET_FALLBACK_MODEL: ${U2NET_FALLBACK_MODEL:-models/u2netp.onnx}
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75}
+    ports:
+      - "${APP_PORT:-7302}:7302"
+    volumes:
+      # 整目录只读挂载：有完整版用完整版，没有则自动回退 u2netp.onnx
+      - ./models:/app/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/7302'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:
+  minio-data:

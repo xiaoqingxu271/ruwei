@@ -1,0 +1,17 @@
+.git
+.gitignore
+.idea
+.vscode
+
+target
+frontend/node_modules
+frontend/dist
+
+# 模型目录不进构建上下文：完整版 176 MB，且运行时通过 volume 挂载
+models
+
+# 本机密钥与构建产物
+local.properties
+.env
+*.log
+docs/design-references

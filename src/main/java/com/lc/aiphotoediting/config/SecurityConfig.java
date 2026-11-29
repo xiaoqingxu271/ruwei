@@ -44,6 +44,25 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        // 前端静态资源与 SPA 路由：登录态由前端 RequireAuth 判断，
+                        // 未登录访问页面会跳 /auth，接口仍然全部需要认证。
+                        .requestMatchers(HttpMethod.GET,
+                                "/",
+                                "/index.html",
+                                "/assets/**",
+                                "/favicon.svg",
+                                "/favicon-32.png",
+                                "/apple-touch-icon.png",
+                                "/showcase/**",
+                                "/auth",
+                                "/create",
+                                "/editor",
+                                "/editor/**",
+                                "/marketing",
+                                "/marketing/**",
+                                "/batch",
+                                "/batch/**",
+                                "/candidates/**").permitAll()
                         .requestMatchers(
                                 "/api/docs",
                                 "/api/docs/**",

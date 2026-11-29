@@ -2,7 +2,7 @@
 
 Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md` 的章节顺序实现。
 
-当前完成：教程第 1–9 章——项目初始化与认证、素材与生成队列、画布与会话、工具外壳与 Agent、像素与 AI 工具、选区与局部编辑、图层拆分与图层操作、多步计划与人机协作。
+当前完成：教程第 1–9 章——项目初始化与认证、素材与生成队列、画布与会话、工具外壳与 Agent、像素与 AI 工具、选区与局部编辑、图层拆分与图层操作、多步计划与人机协作；第 10 章第 1–2 步——多阶段 Dockerfile 与 Compose 一键部署。
 
 ## 环境
 
@@ -70,6 +70,15 @@ npm run dev
 ```
 
 访问 http://127.0.0.1:7301 ，Vite 会把 `/api` 和 `/events` 代理到后端 7302。
+
+## 容器化部署
+
+```bash
+cp .env.example .env                  # 至少设置 JWT_SECRET
+docker compose --profile deploy up -d --build
+```
+
+启动后访问 http://localhost:7302 。前端在镜像构建时打进 jar 的 `static/`，由后端同源托管页面与 SPA 路由；`models/` 整目录只读挂载，完整版 U2Net 存在时优先使用。端口、配置项、备份与已知边界见 `docs/deployment.md`。
 
 ### 界面与设计系统
 
@@ -312,4 +321,4 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 取消计划时撤销已排队任务；重复回调不重复执行
 - [x] Agent 质量评测（工具序列 + alpha IoU / MAE / PSNR / contain）
 
-后续章节（部署）按教程继续。
+后续：第 10 章第 3–5 步——Nginx/HTTPS 与 SSE 代理配置、Actuator 指标与告警、CI 流水线与上线检查清单。
