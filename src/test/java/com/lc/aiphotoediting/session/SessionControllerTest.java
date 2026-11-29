@@ -26,6 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -544,6 +545,22 @@ class SessionControllerTest {
             }
         }
         return entries;
+    }
+
+    @Test
+    void deletesSessionAndHidesItAfterwards() throws Exception {
+        Cookie owner = register();
+        Cookie other = register();
+        String sessionId = createSession(owner, upload(owner, png(640, 480)));
+
+        mvc.perform(delete("/api/sessions/" + sessionId).cookie(other))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(delete("/api/sessions/" + sessionId).cookie(owner))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/sessions/" + sessionId).cookie(owner))
+                .andExpect(status().isNotFound());
     }
 
     @Test

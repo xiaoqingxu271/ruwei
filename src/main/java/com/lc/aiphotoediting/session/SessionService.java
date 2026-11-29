@@ -102,6 +102,15 @@ public class SessionService {
         return detail(requireSession(sessionId, userId));
     }
 
+    /**
+     * 删除会话：历史、图片墙、Agent 记录由外键级联清理；素材本身留在素材库，
+     * 可能仍被其他会话或创作页复用。
+     */
+    @Transactional
+    public void delete(UUID userId, UUID sessionId) {
+        sessions.delete(requireSession(sessionId, userId));
+    }
+
     @Transactional(readOnly = true)
     public LayerDocument document(UUID userId, UUID sessionId) {
         return toDocument(requireSession(sessionId, userId));

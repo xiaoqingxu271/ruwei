@@ -220,6 +220,7 @@ app.image.agnes.api-key=你的 Key
 | GET | `/api/sessions` | 当前用户的会话列表（按更新时间倒序） | 200 |
 | GET | `/api/sessions/{id}` | 会话详情：文档、图片墙、上一版文档、撤销/重做可用性 | 200 / 404 |
 | PATCH | `/api/sessions/{id}` | 改标题；带 `current_asset_id` 时切换当前图 | 200 / 404 / 409 |
+| DELETE | `/api/sessions/{id}` | 删除会话（历史/图片墙/Agent 记录级联清理，素材保留） | 204 / 404 |
 | GET | `/api/sessions/{id}/history` | 最近 20 条编辑记录（倒序） | 200 / 404 |
 | POST | `/api/sessions/{id}/tools` | 工具调用：文档工具同步生效，像素/生成工具入队 | 202 / 404 / 409 / 422 |
 | POST | `/api/sessions/{id}/selection` | 点选或笔刷生成选区 | 200 / 409 / 422 |
