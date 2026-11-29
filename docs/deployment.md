@@ -1,17 +1,18 @@
 # 部署（Docker Compose）
 
-第 10 章第 1–2 步：多阶段 Dockerfile + `docker-compose.yml` 一键部署。前端构建产物打进 jar 的 `static/`，由 Spring Boot 同源托管，部署时只需要一个应用容器。
+第 10 章第 1–3 步：多阶段 Dockerfile、Compose 一键部署、Nginx 反向代理与 HTTPS。前端构建产物打进 jar 的 `static/`，由 Spring Boot 同源托管；公网入口统一走 Nginx。
 
 ## 组成
 
 | 服务 | 镜像 | 宿主机端口 | 说明 |
 | --- | --- | --- | --- |
-| `app` | 本地构建 | `7302` | 后端 + 前端静态资源 |
+| `nginx` | `nginx:1.27-alpine` | `8080`（HTTP）/ `443`（TLS） | 反向代理、SSE、同源图片 |
+| `app` | 本地构建 | `127.0.0.1:7302` | 后端 + 前端静态资源，仅供宿主机调试 |
 | `mysql` | `mysql:8.0` | `3306` | 数据库，Flyway 自动迁移 |
 | `redis` | `redis:5.0` | `6379` | Streams 任务队列 + Pub/Sub |
 | `minio` | `minio/minio` | `7313` / `7314` | S3 API / 控制台 |
 
-`mysql`、`redis`、`minio` 默认启动；`app` 在 `deploy` profile 下，`--profile deploy` 一次拉起全栈。
+`mysql`、`redis`、`minio` 默认启动；`app` 与 `nginx` 在 `deploy` profile 下，`--profile deploy` 一次拉起全栈。
 
 ## 准备
 
@@ -26,13 +27,13 @@
    `.env` 已被 gitignore；生产环境同时修改 `DB_PASSWORD`、`S3_SECRET_KEY`、`MYSQL_ROOT_PASSWORD`。
 3. （可选）完整版抠图模型：按 `models/README.md` 下载 `models/u2net.onnx`。整目录会只读挂载到容器 `/app/models`，没有完整版时自动回退随仓库的 `u2netp.onnx`。
 
-## 启动
+## 启动（HTTP）
 
 ```bash
 docker compose --profile deploy up -d --build
 ```
 
-首次构建会拉取 Node / Maven / JRE 镜像并下载依赖，耗时较长；之后改业务代码会复用依赖层。
+访问 http://localhost:8080 。首次构建会拉取 Node / Maven / Nginx 镜像并下载依赖，耗时较长；之后改业务代码会复用依赖层。
 
 只起基础设施、后端和前端在宿主机开发：
 
@@ -42,31 +43,76 @@ docker compose up -d mysql redis minio
 
 本机已占用 3306/6379/7313 时，在 `.env` 里改 `MYSQL_PORT` / `REDIS_PORT` / `MINIO_PORT`，并保证 `S3_PUBLIC_ENDPOINT` 与 `MINIO_PORT` 一致。
 
+## 反向代理与 HTTPS（第 3 步）
+
+HTTP 配置见 `deploy/nginx/default.conf`：`/` 与 `/api` 转发到 `app:7302`，`/events/` 单独关闭缓冲，`/retouch/` 原样转发 MinIO（保留 Host，导出签名 URL 才能通过校验）。应用只监听回环地址，公网无法绕过 Nginx。
+
+SSE 相关配置不能删：`proxy_buffering off`、`proxy_cache off`、`proxy_read_timeout 660s`（覆盖 10 分钟连接上限）、`X-Accel-Buffering: no`。后端已开启 `server.forward-headers-strategy=framework`，按 `X-Forwarded-*` 还原协议与 Host。
+
+### 启用 HTTPS
+
+1. 准备证书到 `deploy/certs/`（已 gitignore）：
+   - `fullchain.pem`
+   - `privkey.pem`
+
+   本地自签：
+
+   ```bash
+   mkdir -p deploy/certs
+   openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+     -keyout deploy/certs/privkey.pem -out deploy/certs/fullchain.pem \
+     -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+   ```
+
+   生产环境用 Let's Encrypt 签发的域名证书，生成后复制/软链到同一目录，或修改 `docker-compose.tls.yml` 的证书挂载路径。
+
+2. `.env` 设置域名，并让 HTTP 直接接 80（可选，便于跳转）：
+
+   ```dotenv
+   S3_PUBLIC_ENDPOINT_TLS=https://你的域名
+   HTTP_PORT=80
+   HTTPS_PORT=443
+   ```
+
+   `S3_PUBLIC_ENDPOINT_TLS` 必须与证书域名一致；图片通过 Nginx 的 `/retouch/` 同源返回，避免 HTTPS 页面被 HTTP 图片拦截。桶名不是 `retouch` 时同步修改 `https.conf` 的 location。
+
+3. 叠加启动：
+
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.tls.yml \
+     --profile deploy up -d --build
+   ```
+
+   叠加文件会强制 `COOKIE_SECURE=true`、启用 HSTS、HTTP 跳转 HTTPS。访问 `https://你的域名`。
+
 ## 验证
 
 ```bash
-curl -i http://localhost:7302/                 # 200，返回前端 index.html
-curl -i http://localhost:7302/editor/anything  # 200，SPA 回退到 index.html
-curl -i http://localhost:7302/api/health       # database/storage/redis 状态
-curl -i http://localhost:7302/api/sessions     # 401，未登录接口仍然受保护
+curl -i http://localhost:8080/                 # 200，返回前端 index.html
+curl -i http://localhost:8080/editor/anything  # 200，SPA 回退到 index.html
+curl -i http://localhost:8080/api/health       # database/storage/redis 状态
+curl -i http://localhost:8080/api/sessions     # 401，未登录接口仍然受保护
+curl -N http://localhost:8080/events/runs/<id> # 登录后 SSE 应持续输出、15 秒心跳
 docker compose --profile deploy ps
-docker compose --profile deploy logs -f app
+docker compose --profile deploy logs -f nginx app
 ```
 
-浏览器打开 `http://localhost:7302` 注册、登录、上传、生成走一遍；生成的图片地址应指向 `S3_PUBLIC_ENDPOINT`。
+浏览器从 Nginx 地址注册、登录、上传、生成走一遍；进度条能实时更新、连接到期后正常关闭；生成的图片地址应指向 `S3_PUBLIC_ENDPOINT`（HTTPS 模式下为证书域名）。
 
 ## 关键配置
 
 | 变量 | 作用 |
 | --- | --- |
 | `JWT_SECRET` | 会话签名密钥，必填；泄露等于所有登录态可伪造 |
-| `COOKIE_SECURE` | HTTPS 部署时改为 `true`，Cookie 只走加密连接 |
+| `COOKIE_SECURE` | HTTPS 部署时为 `true`；TLS 叠加文件会强制打开 |
 | `S3_ENDPOINT` | 后端读写 MinIO 的容器内地址，固定 `http://minio:9000` |
-| `S3_PUBLIC_ENDPOINT` | 浏览器访问 MinIO 的地址；签名 URL 包含 Host，必须与浏览器实际访问地址一致 |
+| `S3_PUBLIC_ENDPOINT` | HTTP 模式浏览器访问 MinIO 的地址；签名 URL 包含 Host，必须与实际访问地址一致 |
+| `S3_PUBLIC_ENDPOINT_TLS` | HTTPS 模式图片地址，例如 `https://你的域名`，经 `/retouch/` 代理 |
+| `HTTP_PORT` / `HTTPS_PORT` | Nginx 宿主机端口，默认 `8080` / `443` |
 | `IMAGE_PROVIDER` / `AGNES_API_KEY` | 默认 `mock`；配置 Key 后调用真实模型 |
 | `MATTING_PROVIDER` | `auto`（默认，完整版 → 轻量版 → 本地抠图）或 `corner` |
 
-不要把这些密钥写进 Dockerfile、compose 默认值或提交到仓库；统一放 `.env`（被 gitignore）或部署平台的环境变量。
+不要把这些密钥写进 Dockerfile、compose 默认值或提交到仓库；统一放 `.env`（被 gitignore）或部署平台的环境变量。证书同样不入库。
 
 ## 数据与备份
 
@@ -77,7 +123,7 @@ docker compose --profile deploy logs -f app
 
 ## 已知边界（下一步）
 
-1. 应用直接暴露 7302，没有反向代理；HTTPS、域名、SSE 的 `proxy_buffering off` 需要在第 3 步加 Nginx。
-2. 没有健康探针/指标暴露（Actuator 未引入），第 4 步补。
-3. `app` 单实例。队列消费者按 `queue.consumer` 固定为 `worker`，横向扩容前需要让消费者名按实例唯一，第 5 步处理。
-4. 镜像构建仍在构建阶段跑前端 `tsc`，未接入 CI；第 5 步把 `./mvnw test` + `docker build` 放进流水线。
+1. 没有健康探针聚合与指标暴露（Actuator/Micrometer 未引入），第 4 步补；现在只有容器端口/HTTP 探活。
+2. `app` 单实例。队列消费者按 `queue.consumer` 固定为 `worker`，横向扩容前需要让消费者名按实例唯一，第 5 步处理。
+3. 镜像构建未接入 CI；第 5 步把 `./mvnw test` + `docker build` 放进流水线，并补上线/回滚/备份演练清单。
+4. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

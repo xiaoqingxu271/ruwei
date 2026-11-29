@@ -92,7 +92,8 @@ services:
       U2NET_FALLBACK_MODEL: ${U2NET_FALLBACK_MODEL:-models/u2netp.onnx}
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75}
     ports:
-      - "${APP_PORT:-7302}:7302"
+      # 只绑定回环地址：公网入口统一走 nginx，宿主机调试仍可访问 7302
+      - "127.0.0.1:${APP_PORT:-7302}:7302"
     volumes:
       # 整目录只读挂载：有完整版用完整版，没有则自动回退 u2netp.onnx
       - ./models:/app/models:ro
@@ -102,6 +103,26 @@ services:
       timeout: 5s
       retries: 20
       start_period: 60s
+    restart: unless-stopped
+
+  nginx:
+    profiles: ["deploy"]
+    image: nginx:1.27-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     restart: unless-stopped
 
 volumes:

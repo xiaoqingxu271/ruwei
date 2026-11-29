@@ -36,6 +36,8 @@ spring:
 
 server:
   port: 7302
+  # 反向代理通过 X-Forwarded-* 还原协议/主机，Cookie 与重定向才能走对域名
+  forward-headers-strategy: framework
 
 app:
   env: ${APP_ENV:development}

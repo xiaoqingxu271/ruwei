@@ -40,5 +40,8 @@ build/
 ### 本机密钥，禁止提交 ###
 local.properties
 
+### 部署证书，按 docs/deployment.md 自行生成 ###
+deploy/certs/
+
 ### 本地大模型，按 models/README.md 自行下载 ###
 models/u2net.onnx
