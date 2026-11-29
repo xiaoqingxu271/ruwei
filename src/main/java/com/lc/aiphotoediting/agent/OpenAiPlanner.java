@@ -50,6 +50,8 @@ public class OpenAiPlanner implements Planner {
             - 一旦调用 split_layers，必须在同一次响应里继续调用完成用户目标的后续工具
               （move_layer、adjust_image、replace_region 等）；只返回 split_layers 视为未完成。
             - replace_region 未指定 layer_id 时改最上层整层；prompt 要写清部位与目标效果。
+            - 画布有多个图层时，不同图层的效果必须分别调用 replace_region，
+              并用 layer_id 点名各自图层，不能合并成一次。
             - 能一步完成的不要拆成多步，最多 8 步。
             - 缺失参数用画布信息与常识补齐，可推断的参数不要反问用户。
             - 用户点名了图层（如「底图」「标题」）就把它的 id 或名字填进 layer_id。
