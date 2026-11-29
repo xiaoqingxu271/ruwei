@@ -109,9 +109,15 @@ public class MinioStorageService implements StorageService {
         }
     }
 
+    /**
+     * 显式指定 region，签名才完全在本地完成：未设置时 SDK 会请求 {@code /{bucket}?location=}
+     * 定位区域，生产上这个请求打到 nginx 的公共入口会被 301 跳到丢失端口的地址，签名失败。
+     * MinIO/Silo 默认区域为 us-east-1。
+     */
     private static MinioClient.Builder builder(String endpoint, StorageProperties properties) {
         return MinioClient.builder()
                 .endpoint(endpoint)
+                .region("us-east-1")
                 .credentials(properties.accessKey(), properties.secretKey());
     }
 }
