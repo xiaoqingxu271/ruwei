@@ -114,8 +114,15 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       IMAGE_PROVIDER: ${IMAGE_PROVIDER:-mock}
       AGNES_API_KEY: ${AGNES_API_KEY:-}
+      # 换端点/模型/尺寸时覆盖；默认值与 application.yaml 对齐
+      AGNES_BASE_URL: ${AGNES_BASE_URL:-https://apihub.agnes-ai.com/v1}
+      AGNES_MODEL: ${AGNES_MODEL:-agnes-image-2.5-flash}
+      AGNES_SIZE: ${AGNES_SIZE:-2K}
       AGENT_PROVIDER: ${AGENT_PROVIDER:-mock}
       AGENT_API_KEY: ${AGENT_API_KEY:-}
+      AGENT_BASE_URL: ${AGENT_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      AGENT_MODEL: ${AGENT_MODEL:-qwen-plus}
+      AGENT_TIMEOUT_SECONDS: ${AGENT_TIMEOUT_SECONDS:-60}
       MATTING_PROVIDER: ${MATTING_PROVIDER:-auto}
       U2NET_MODEL: ${U2NET_MODEL:-models/u2net.onnx}
       U2NET_FALLBACK_MODEL: ${U2NET_FALLBACK_MODEL:-models/u2netp.onnx}

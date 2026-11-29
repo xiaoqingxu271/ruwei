@@ -211,6 +211,9 @@ docker compose --profile deploy --profile observability up -d
 | `S3_PUBLIC_ENDPOINT_TLS` | HTTPS 模式图片地址，例如 `https://你的域名`，经 `/retouch/` 代理 |
 | `HTTP_PORT` / `HTTPS_PORT` | Nginx 宿主机端口，默认 `8080` / `443` |
 | `IMAGE_PROVIDER` / `AGNES_API_KEY` | 默认 `mock`；配置 Key 后调用真实模型 |
+| `AGNES_BASE_URL` / `AGNES_MODEL` / `AGNES_SIZE` | 生图端点、模型与尺寸，默认 `agnes-image-2.5-flash` / `2K` |
+| `AGENT_PROVIDER` / `AGENT_API_KEY` | 对话规划模型，`openai` 表示 OpenAI 兼容端点；未配 Key 时回退规则规划 |
+| `AGENT_BASE_URL` / `AGENT_MODEL` / `AGENT_TIMEOUT_SECONDS` | 对话端点、模型与超时，默认百炼 `qwen-plus` / 60 秒 |
 | `MATTING_PROVIDER` | `auto`（默认，完整版 → 轻量版 → 本地抠图）或 `corner` |
 | `QUEUE_CONSUMER` | 消费者名；默认按 hostname+pid 自动生成，多副本无需手工配置，同一主机多进程可显式覆盖 |
 | `LIMITS_ENABLED` | 防滥用限流开关，默认 `true`；只有受信环境才考虑关闭 |
