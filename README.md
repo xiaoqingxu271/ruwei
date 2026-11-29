@@ -57,7 +57,7 @@ cd "D:/Software/Redis-x64-5.0.14.1"
 
 - API：http://localhost:7302
 - Swagger：http://localhost:7302/api/docs（仅开发环境；生产 profile 已关闭）
-- 健康检查：http://localhost:7302/api/health（包含 database / storage / redis）
+- 健康检查：http://localhost:7302/api/health（包含 database / storage / redis；结果缓存 30 秒，避免匿名探针放大下游压力）
 
 首次启动时 Flyway 会自动执行 `src/main/resources/db/migration/` 下的迁移。后端启动时会同时启动 Redis Streams 消费者。
 
