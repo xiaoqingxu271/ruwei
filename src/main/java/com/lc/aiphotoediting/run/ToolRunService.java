@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 @Service
 public class ToolRunService {
@@ -34,7 +35,7 @@ public class ToolRunService {
 
     @Transactional
     public ToolRun start(UUID id) {
-        ToolRun run = load(id);
+        ToolRun run = lock(id);
         run.start(Instant.now());
         metrics.started(run);
         publisher.publishAfterCommit(run);
@@ -43,7 +44,7 @@ public class ToolRunService {
 
     @Transactional
     public ToolRun report(UUID id, int progress, String stage, Map<String, Object> result) {
-        ToolRun run = load(id);
+        ToolRun run = lock(id);
         run.report(progress, stage, result);
         publisher.publishAfterCommit(run);
         return run;
@@ -58,9 +59,27 @@ public class ToolRunService {
         return run;
     }
 
+    /**
+     * 完成异步任务：对任务行加写锁后再检查状态、执行写回并标记成功，整段在同一事务里。
+     * 用户在工具执行期间取消了任务时，这里读到 {@code canceled} 直接抛异常，画布不会被
+     * 迟到的结果覆盖；写回失败也会连同成功状态一起回滚。
+     */
+    @Transactional
+    public ToolRun complete(UUID id, Map<String, Object> result, Consumer<ToolRun> writeback) {
+        ToolRun run = repository.findByIdForUpdate(id).orElseThrow(RunNotFoundException::new);
+        if (run.getStatus() != RunStatus.running) {
+            throw new IllegalStateException("任务状态 " + run.getStatus() + " 不能完成");
+        }
+        writeback.accept(run);
+        run.succeed(result, Instant.now());
+        metrics.finished(run);
+        publisher.publishAfterCommit(run);
+        return run;
+    }
+
     @Transactional
     public ToolRun fail(UUID id, String error) {
-        ToolRun run = load(id);
+        ToolRun run = lock(id);
         run.fail(error, Instant.now());
         metrics.finished(run);
         publisher.publishAfterCommit(run);
@@ -69,7 +88,7 @@ public class ToolRunService {
 
     @Transactional
     public ToolRun cancel(UUID id) {
-        ToolRun run = load(id);
+        ToolRun run = lock(id);
         run.cancel(Instant.now());
         metrics.finished(run);
         publisher.publishAfterCommit(run);
@@ -81,7 +100,7 @@ public class ToolRunService {
      */
     @Transactional
     public ToolRun recover(UUID id, int maxRecoveries) {
-        ToolRun run = load(id);
+        ToolRun run = lock(id);
         run.recover(Instant.now(), maxRecoveries);
         if (run.getStatus() == RunStatus.queued) {
             metrics.recovered();
@@ -100,6 +119,14 @@ public class ToolRunService {
     @Transactional(readOnly = true)
     public ToolRun load(UUID id) {
         return repository.findById(id).orElseThrow(RunNotFoundException::new);
+    }
+
+    /**
+     * 状态流转统一用加锁读：取消与完成同时到达时，后来者能看到先提交的终态，
+     * 不会用旧快照覆盖对方。
+     */
+    private ToolRun lock(UUID id) {
+        return repository.findByIdForUpdate(id).orElseThrow(RunNotFoundException::new);
     }
 
     @Transactional(readOnly = true)

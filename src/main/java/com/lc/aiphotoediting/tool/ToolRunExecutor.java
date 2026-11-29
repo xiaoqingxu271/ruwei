@@ -90,9 +90,8 @@ public class ToolRunExecutor {
                 }
 
                 Map<String, Object> result = handler.execute(run);
-                // 先写回会话再标记成功：SSE 终态到达时前端能读到新画布
-                recorder.record(run, result);
-                runs.succeed(runId, result);
+                // 写回与成功标记在同一事务、并持有任务行锁：执行期间被取消的任务不会写入画布
+                runs.complete(runId, result, current -> recorder.record(current, result));
             } catch (ProviderException | ToolException exception) {
                 log.warn("工具执行失败 run={} tool={}", runId, run.getTool(), exception);
                 failQuietly(runId, started, exception.getMessage());

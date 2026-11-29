@@ -1,7 +1,11 @@
 package com.lc.aiphotoediting.run;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -22,4 +26,8 @@ public interface ToolRunRepository extends JpaRepository<ToolRun, UUID> {
     long countByStatus(RunStatus status);
 
     long countByUserIdAndStatusIn(UUID userId, Collection<RunStatus> statuses);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from ToolRun r where r.id = :id")
+    Optional<ToolRun> findByIdForUpdate(@Param("id") UUID id);
 }

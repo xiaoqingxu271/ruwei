@@ -79,8 +79,7 @@ class ToolRunExecutorTest {
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
 
         verify(runs).start(runId);
-        verify(recorder).record(run, result);
-        verify(runs).succeed(runId, result);
+        verify(runs).complete(eq(runId), eq(result), any());
         verify(agent).continuePlan(runId);
         verify(lease).close();
     }
@@ -95,7 +94,7 @@ class ToolRunExecutorTest {
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
 
         verify(runs).fail(runId, "模型超时");
-        verify(runs, never()).succeed(any(), any());
+        verify(runs, never()).complete(any(), any(), any());
     }
 
     @Test
@@ -105,12 +104,28 @@ class ToolRunExecutorTest {
         lockAcquired();
         when(handler.execute(run)).thenReturn(Map.of());
         doThrow(new SessionConflictException(new IllegalStateException("stale")))
-                .when(recorder).record(eq(run), any());
+                .when(runs).complete(eq(runId), any(), any());
 
         assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
 
         verify(runs).fail(runId, "画布已被其他操作修改，请刷新后重试");
         verify(runs, never()).succeed(any(), any());
+    }
+
+    @Test
+    void skipsWritebackAndFailureWhenTheRunWasCanceledMidFlight() {
+        ToolRun run = queuedRun();
+        when(runs.load(runId)).thenReturn(run);
+        lockAcquired();
+        when(handler.execute(run)).thenReturn(Map.of("asset_ids", List.of("a")));
+        doThrow(new IllegalStateException("任务状态 canceled 不能完成"))
+                .when(runs).complete(eq(runId), any(), any());
+
+        assertThat(executor().execute(runId)).isEqualTo(ToolRunExecutor.Outcome.EXECUTED);
+
+        verify(recorder, never()).record(any(), any());
+        verify(runs, never()).fail(any(), any());
+        verify(agent).continuePlan(runId);
     }
 
     @Test

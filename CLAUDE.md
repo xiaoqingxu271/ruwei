@@ -59,6 +59,7 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - `edit_sessions.document` 以 `Map<String,Object>` + `ObjectMapper` 整份读写，避免 Hibernate 自带 mapper 绕开全局命名策略。
 - 图片墙显式写 `position`，当前图固定在最前；不要依赖插入顺序。
 - `revision` 在任何画布/当前图变化时递增；历史表 `edit_history` 用 `seq` 唯一，撤销/重做按 `before/result` 快照恢复。
+- 异步任务的会话写回与 `succeeded` 必须通过 `ToolRunService.complete` 在同一事务、持有任务行锁完成：`queued/running` 取消后迟到的结果不得再写画布；状态流转统一用加锁读，不要退回无锁 `findById`。
 - `edit_sessions.version` 是 JPA 乐观锁；所有会话写入必须走 `SessionService.flush`（`saveAndFlush`），冲突翻译为 `SessionConflictException` → 409。不要退回普通 `save`，否则并发写会覆盖对方画布。
 
 ### 队列与进度推送

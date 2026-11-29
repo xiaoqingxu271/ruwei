@@ -11,6 +11,8 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -72,6 +74,55 @@ class ToolRunServiceTest {
         assertThat(done.getFinishedAt()).isNotNull();
         assertThat(done.getError()).isNull();
         assertThat(done.getResult()).containsEntry("asset_ids", List.of("a", "b"));
+    }
+
+    @Test
+    void completionSkipsWritebackWhenTheRunWasCanceledMeanwhile() {
+        ToolRun created = runs.create(userId, null, "generate_image", Map.of());
+        runs.start(created.getId());
+        runs.cancel(created.getId());
+        AtomicBoolean applied = new AtomicBoolean(false);
+
+        assertThatThrownBy(() -> runs.complete(created.getId(), Map.of("asset_ids", List.of("a")),
+                run -> applied.set(true)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("任务状态 canceled 不能完成");
+
+        assertThat(applied).isFalse();
+        ToolRun reloaded = runs.load(created.getId());
+        assertThat(reloaded.getStatus()).isEqualTo(RunStatus.canceled);
+        assertThat(reloaded.getResult()).isEmpty();
+    }
+
+    @Test
+    void writebackAndSuccessShareOneTransaction() {
+        ToolRun created = runs.create(userId, null, "generate_image", Map.of());
+        runs.start(created.getId());
+
+        assertThatThrownBy(() -> runs.complete(created.getId(),
+                Map.of("asset_ids", List.of("a")), run -> {
+                    throw new IllegalStateException("写回失败");
+                }))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("写回失败");
+
+        ToolRun reloaded = runs.load(created.getId());
+        assertThat(reloaded.getStatus()).isEqualTo(RunStatus.running);
+        assertThat(reloaded.getResult()).isEmpty();
+    }
+
+    @Test
+    void completesWithWritebackAndStoresResult() {
+        ToolRun created = runs.create(userId, null, "generate_image", Map.of());
+        runs.start(created.getId());
+        AtomicReference<UUID> written = new AtomicReference<>();
+
+        ToolRun done = runs.complete(created.getId(), Map.of("asset_ids", List.of("a")),
+                run -> written.set(run.getId()));
+
+        assertThat(written).hasValue(created.getId());
+        assertThat(done.getStatus()).isEqualTo(RunStatus.succeeded);
+        assertThat(done.getResult()).containsEntry("asset_ids", List.of("a"));
     }
 
     @Test
