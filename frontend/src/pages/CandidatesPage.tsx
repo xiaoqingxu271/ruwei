@@ -21,7 +21,8 @@ export default function CandidatesPage() {
       {
         current_asset_id: picked,
         asset_ids: candidates.map((asset) => asset.id),
-        title: prompt ?? undefined,
+        // 会话标题上限 200 字；生成提示词可能更长，截断后再提交
+        title: prompt ? shortTitle(prompt, 199) : undefined,
       },
       { onSuccess: (session) => navigate(`/editor/${session.id}`) },
     )

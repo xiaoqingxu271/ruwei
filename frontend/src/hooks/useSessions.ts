@@ -54,6 +54,7 @@ export function useCreateSession() {
       queryClient.setQueryData(detailKey(detail.id), detail)
       void queryClient.invalidateQueries({ queryKey: LIST_KEY })
     },
+    onError: (error) => toast(errorMessage(error), 'danger'),
   })
 }
 
