@@ -2,7 +2,7 @@
 
 Spring Boot 4.1.3 + Java 21 + MySQL 8.0。按 `docs/java-springboot-tutorial.md` 的章节顺序实现。
 
-当前完成：教程第 1–9 章——项目初始化与认证、素材与生成队列、画布与会话、工具外壳与 Agent、像素与 AI 工具、选区与局部编辑、图层拆分与图层操作、多步计划与人机协作；第 10 章第 1–4 步——多阶段 Dockerfile、Compose 一键部署、Nginx/HTTPS/SSE 代理与 Actuator/Micrometer 可观测性。
+当前完成：教程第 1–9 章——项目初始化与认证、素材与生成队列、画布与会话、工具外壳与 Agent、像素与 AI 工具、选区与局部编辑、图层拆分与图层操作、多步计划与人机协作；第 10 章第 1–5 步——多阶段 Dockerfile、Compose 一键部署、Nginx/HTTPS/SSE 代理、Actuator/Micrometer 可观测性与 CI/上线清单。
 
 ## 环境
 
@@ -83,6 +83,8 @@ docker compose --profile deploy up -d --build
 HTTPS：把证书放到 `deploy/certs/`，然后叠加 `docker-compose.tls.yml` 启动；Nginx 已配置 SSE 关闭缓冲、10 分钟读超时和 MinIO 同源代理。证书生成、域名与回滚说明见 `docs/deployment.md`。
 
 监控：`/actuator/health` 给编排探活（只有状态），`/actuator/prometheus` 提供队列积压、任务数量与耗时等指标，仅容器网络/回环可访问；Nginx 只放行健康检查。指标列表与抓取示例见 `docs/deployment.md`。
+
+CI：`.github/workflows/ci.yml` 跑后端测试（MySQL/Redis/MinIO）、前端构建、Compose/Nginx 配置校验与镜像构建；上线前按 `docs/release-checklist.md` 核对备份、证书、迁移与回滚。
 
 ### 界面与设计系统
 
@@ -325,4 +327,4 @@ Agent 质量评测随单元测试运行：`AgentQualityTest` 断言固定指令�
 - [x] 取消计划时撤销已排队任务；重复回调不重复执行
 - [x] Agent 质量评测（工具序列 + alpha IoU / MAE / PSNR / contain）
 
-后续：第 10 章第 5 步——CI 流水线、上线/回滚/备份检查清单与多实例前的队列消费者命名。
+教程第 1–10 章已完成。后续可选加固：多实例消费者命名与执行锁续期、Prometheus/Grafana 看板、镜像推送与 CD。

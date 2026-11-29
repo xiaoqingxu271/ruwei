@@ -1,6 +1,6 @@
 # 部署（Docker Compose）
 
-第 10 章第 1–4 步：多阶段 Dockerfile、Compose 一键部署、Nginx 反向代理与 HTTPS、Actuator/Micrometer 可观测性。前端构建产物打进 jar 的 `static/`，由 Spring Boot 同源托管；公网入口统一走 Nginx。
+第 10 章第 1–5 步：多阶段 Dockerfile、Compose 一键部署、Nginx 反向代理与 HTTPS、Actuator/Micrometer 可观测性、CI 与上线清单。前端构建产物打进 jar 的 `static/`，由 Spring Boot 同源托管；公网入口统一走 Nginx。
 
 ## 组成
 
@@ -160,9 +160,24 @@ scrape_configs:
 - 备份对象存储：直接备份 `minio-data` 卷，或在 MinIO 控制台配置镜像/版本化。
 - Redis 只承载队列与临时进度，丢失后 `queued/running` 任务由 `RunRecovery` 按规则补偿，不需要备份。
 
-## 已知边界（下一步）
+## CI（第 5 步）
+
+`.github/workflows/ci.yml` 在 push 到 `main` / `master`、PR、打 `v*` tag 时触发：
+
+| Job | 内容 |
+| --- | --- |
+| `backend` | MySQL 8 + Redis 5 service，MinIO 用 `docker run` 启动到 7313，执行 `sh ./mvnw -B test`，上传 surefire 报告 |
+| `frontend` | `npm ci` + `npm run build`（Node 24） |
+| `deploy-config` | `docker compose config`（基础与 TLS 叠加）、两个 Nginx 配置的 `nginx -t`（自签临时证书） |
+| `image` | 非 PR 时用 Buildx 构建镜像并复用 GHA 缓存，不推送 |
+
+- `mvnw` 在仓库中没有可执行位，CI 用 `sh ./mvnw`；本地 Git Bash 仍可直接 `./mvnw`。
+- 部署配置 job 依赖服务名可解析：`nginx -t` 用 `--add-host app:127.0.0.1 --add-host minio:127.0.0.1`。
+- 需要推送镜像到 GHCR 时，给 `image` job 加 `permissions: packages: write`、`docker/login-action`，并把 `push` 改为 `true`；当前默认不发布。
+- 上线前逐项核对 `docs/release-checklist.md`（备份、证书、迁移、冒烟、回滚）。
+
+## 已知边界
 
 1. 仓库只暴露指标与健康端点，未内置 Prometheus/Grafana/告警规则；接入现成监控栈时按上面的指标建看板。
-2. `app` 单实例。队列消费者按 `queue.consumer` 固定为 `worker`，横向扩容前需要让消费者名按实例唯一，第 5 步处理。
-3. 镜像构建未接入 CI；第 5 步把 `./mvnw test` + `docker build` 放进流水线，并补上线/回滚/备份演练清单。
-4. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。
+2. `app` 单实例。队列消费者按 `queue.consumer` 固定为 `worker`，横向扩容前需要让消费者名按实例唯一；执行锁固定 10 分钟无续期，超长任务可能被重复执行。
+3. SSE 经过公网负载均衡（云 SLB、Cloudflare 等）时仍需确认其自身不缓冲响应，Nginx 只能保证本层。

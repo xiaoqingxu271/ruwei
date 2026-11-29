@@ -91,6 +91,13 @@ AI 修图智能体的 Java 版，Spring Boot 4.1.3 + Java 21 + MySQL 8.0。
 - 新增 Gauge 查询外部依赖时必须在回调里捕获异常并返回 `NaN`，避免一次抓取失败导致整个 `/actuator/prometheus` 500。
 - readiness 只包含 `readinessState,db,redis`；MinIO 故障不应阻塞应用启动，存储状态看整体 health 与 `/api/health`。
 
+### CI
+
+- `.github/workflows/ci.yml`：后端测试起 MySQL/Redis service，并用 `docker run` 起 MinIO（映射 7313，匹配默认 `S3_ENDPOINT`）；前端 `npm ci && npm run build`；部署 job 跑 `docker compose config` 与两个 Nginx 配置的 `nginx -t`；镜像 job 只在非 PR 运行且不推送。
+- `mvnw` 没有可执行位，CI 里用 `sh ./mvnw`，不要改成 `./mvnw`。
+- 新增部署相关文件必须同步进 `deploy-config` job，否则等于没校验；新增环境变量要同步 `.env.example` 和文档。
+- 发布流程以 `docs/release-checklist.md` 为准；Flyway 只向前，回滚必须准备 SQL 与备份，不使用 `flyway clean`。
+
 ### 数据库约定（MySQL 8.0）
 
 - UUID 主键存 `char(36)`，并设置 `hibernate.type.preferred_uuid_jdbc_type=CHAR`；不要用默认的 `binary(16)`。
