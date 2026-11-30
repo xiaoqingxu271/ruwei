@@ -20,9 +20,6 @@ import { toast } from '@/stores/toasts'
 
 const MAX_IMAGES = 20
 
-// 批量处理属于第二版，后端 /api/batches 尚未接入；入口先保留为只读预览。
-const BATCH_READY = false
-
 const BG_PRESETS = [
   { label: '浅木桌面', prompt: '浅木色桌面，晨光从左侧照入' },
   { label: '纯白影棚', prompt: '纯白影棚背景，柔和顶光' },
@@ -40,7 +37,7 @@ function Compose() {
   const create = useCreateBatch()
   const upload = useUploadAsset()
   const { data: groups = [] } = useAssetLibrary()
-  const { data: history = [] } = useBatches(BATCH_READY)
+  const { data: history = [] } = useBatches()
   const [assets, setAssets] = useState<Asset[]>([])
   const [draft, setDraft] = useState<BatchDraft>(EMPTY_DRAFT)
   const blocked = draftReady(draft, assets.length)
@@ -72,14 +69,8 @@ function Compose() {
           <span className="text-faint text-[15px] font-medium">高效处理，释放创造力</span>
         </h1>
         <p className="text-muted mt-2 max-w-2xl text-sm">
-          对多张图走同一套像素处理：去背景、换背景、调色、超分、扩图、投放尺寸。
-        </p>
-        <p className="border-line bg-white/[0.03] text-muted mt-4 rounded-[12px] border px-4 py-3 text-[13px]">
-          批量处理属于后续版本，接口尚未接入。当前可以先用编辑器逐张处理，或在
-          <Link to="/marketing" className="text-ink mx-1 underline">
-            导出物料
-          </Link>
-          页打包下载。
+          对多张图走同一套像素处理：去背景、换背景、调色、超分、扩图。处理完可一次打包下载，
+          结果同时进入素材库，可继续编辑。
         </p>
       </header>
 
@@ -175,11 +166,11 @@ function Compose() {
 
           <button
             type="button"
-            disabled={!BATCH_READY || Boolean(blocked) || create.isPending}
-            onClick={() => BATCH_READY && start()}
+            disabled={Boolean(blocked) || create.isPending}
+            onClick={start}
             className="bg-primary mt-4 flex w-full items-center justify-center gap-2 rounded-[12px] py-3.5 text-[15px] font-semibold text-[#0d0f11] transition-colors duration-150 hover:bg-white active:scale-[0.995] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100"
           >
-            {BATCH_READY ? (create.isPending ? '提交中…' : '开始处理') : '批量处理即将上线'}
+            {create.isPending ? '提交中…' : '开始处理'}
             <span aria-hidden>→</span>
           </button>
 
@@ -613,9 +604,10 @@ function Pipeline({
 
       <StepCard
         title="投放尺寸"
-        hint="完整放入 1:1 / 4:5 / 9:16"
-        on={on('prepare_delivery_sizes')}
-        onToggle={() => toggle('prepare_delivery_sizes')}
+        hint="即将上线，第二阶段支持完整放入 1:1 / 4:5 / 9:16"
+        on={false}
+        onToggle={() => undefined}
+        disabled
       >
         <div className="flex flex-wrap gap-1.5">
           {(['1:1', '4:5', '9:16'] as const).map((ratio) => (
@@ -644,21 +636,25 @@ function StepCard({
   hint,
   on,
   onToggle,
+  disabled = false,
   children,
 }: {
   title: string
   hint: string
   on: boolean
   onToggle: () => void
+  disabled?: boolean
   children?: React.ReactNode
 }) {
   return (
     <div
       className={`rounded-[16px] border p-4 transition-colors ${
         on ? 'border-line-strong bg-white/[0.05]' : 'border-line bg-white/[0.02]'
-      }`}
+      } ${disabled ? 'opacity-50' : ''}`}
     >
-      <label className="flex cursor-pointer items-start gap-3">
+      <label
+        className={`flex items-start gap-3 ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
+      >
         <span
           className={`mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-full border-2 text-[10px] transition-colors ${
             on ? 'border-line-strong bg-primary text-[#0d0f11]' : 'border-line-strong text-transparent'
@@ -667,7 +663,13 @@ function StepCard({
         >
           ✓
         </span>
-        <input type="checkbox" checked={on} onChange={onToggle} className="sr-only" />
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={onToggle}
+          disabled={disabled}
+          className="sr-only"
+        />
         <span>
           <span className="text-ink block text-[15px] font-semibold">{title}</span>
           <span className="text-faint block text-[13px]">{hint}</span>
