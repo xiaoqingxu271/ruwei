@@ -14,6 +14,7 @@ import com.lc.aiphotoediting.tool.ToolException;
 import com.lc.aiphotoediting.tool.ToolHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
@@ -24,11 +25,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
- * 批量任务执行器：逐张读取素材、按提交顺序跑像素管线、落库产物。
- * 单张失败只标记该项，不中断整批；恢复重跑时跳过已成功的图片。
+ * 批量任务执行器：多张图片按有界并发读取、跑像素管线、落库产物。
+ * 并发度由 {@code app.batch.concurrency} 控制（默认 3），兼顾速度与单机内存；
+ * 单张失败只标记该项，不中断整批；恢复重跑时跳过已终态的图片。
  */
 @Component
 public class BatchProcessHandler implements ToolHandler {
@@ -42,16 +50,19 @@ public class BatchProcessHandler implements ToolHandler {
     private final StorageService storage;
     private final BatchPipeline pipeline;
     private final ImageWorkGuard guard;
+    private final int concurrency;
 
     public BatchProcessHandler(ToolRunService runs, BatchItemService items,
                                AssetService assets, StorageService storage,
-                               BatchPipeline pipeline, ImageWorkGuard guard) {
+                               BatchPipeline pipeline, ImageWorkGuard guard,
+                               @Value("${app.batch.concurrency:3}") int concurrency) {
         this.runs = runs;
         this.items = items;
         this.assets = assets;
         this.storage = storage;
         this.pipeline = pipeline;
         this.guard = guard;
+        this.concurrency = Math.max(1, concurrency);
     }
 
     @Override
@@ -71,52 +82,118 @@ public class BatchProcessHandler implements ToolHandler {
         String steps = operations.stream()
                 .map(operation -> BatchTools.label(operation.tool()))
                 .collect(Collectors.joining(" → "));
-        int succeeded = 0;
-        int failed = 0;
         int total = batchItems.size();
+        AtomicInteger succeeded = new AtomicInteger();
+        AtomicInteger failed = new AtomicInteger();
+        AtomicInteger completed = new AtomicInteger();
+        AtomicBoolean canceled = new AtomicBoolean();
+
+        List<Callable<Void>> tasks = new ArrayList<>(total);
         for (int index = 0; index < total; index++) {
             BatchItem item = batchItems.get(index);
             if (item.getStatus() == BatchItemStatus.succeeded) {
-                succeeded++;
+                succeeded.incrementAndGet();
+                completed.incrementAndGet();
                 continue;
             }
             // 恢复重跑时保留上次已判定失败的图片，不重复调用模型，也不让 start() 抛异常卡住任务
             if (item.getStatus() == BatchItemStatus.failed) {
-                failed++;
+                failed.incrementAndGet();
+                completed.incrementAndGet();
                 continue;
             }
-            if (runs.load(run.getId()).getStatus() != RunStatus.running) {
-                break;
-            }
+            int position = index;
+            tasks.add(() -> {
+                processItem(run, item, position, total, steps, operations, formats,
+                        succeeded, failed, completed, canceled);
+                return null;
+            });
+        }
 
-            int percent = 5 + Math.round(index * 90f / total);
-            runs.report(run.getId(), percent,
-                    "第 " + (index + 1) + "/" + total + " 张：" + steps, null);
-            items.markRunning(item.getId());
-            try {
-                byte[] input = read(item.getAssetId(), run.getUserId());
-                byte[] output = pipeline.apply(input, operations,
-                        () -> runs.load(run.getId()).getStatus() == RunStatus.running);
-                List<Map<String, Object>> outputs = store(run.getUserId(), output, formats);
-                items.markSucceeded(item.getId(), outputs);
-                succeeded++;
-            } catch (BatchCanceledException canceled) {
-                // 任务已被用户取消：当前项保持 running，整批不再继续
-                break;
-            } catch (RuntimeException exception) {
-                log.warn("批量处理单张失败 run={} item={}", run.getId(), item.getId(), exception);
-                items.markFailed(item.getId(), message(exception));
-                failed++;
+        if (!tasks.isEmpty()) {
+            int workers = Math.min(concurrency, tasks.size());
+            try (var executor = Executors.newFixedThreadPool(workers)) {
+                List<Future<Void>> futures = executor.invokeAll(tasks);
+                for (Future<Void> future : futures) {
+                    try {
+                        future.get();
+                    } catch (ExecutionException exception) {
+                        log.error("批量项执行异常 run={}", run.getId(), exception.getCause());
+                    }
+                }
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new ToolException("批量任务被中断");
             }
         }
 
-        if (succeeded == 0) {
+        if (succeeded.get() == 0) {
             throw new ToolException("全部图片处理失败");
         }
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("succeeded", succeeded);
-        result.put("failed", failed);
+        result.put("succeeded", succeeded.get());
+        result.put("failed", failed.get());
         return result;
+    }
+
+    /**
+     * 单张图片的处理单元，在线程池里并发执行。取消后已排队的图片直接返回，
+     * 正在执行的图片由管线在每一步前检查任务状态。
+     */
+    private void processItem(ToolRun run, BatchItem item, int index, int total, String steps,
+                             List<BatchOperation> operations, List<String> formats,
+                             AtomicInteger succeeded, AtomicInteger failed,
+                             AtomicInteger completed, AtomicBoolean canceled) {
+        if (canceled.get()) {
+            return;
+        }
+        try {
+            runs.report(run.getId(), percentOf(completed.get(), total),
+                    "第 " + (index + 1) + "/" + total + " 张：" + steps, null);
+        } catch (IllegalStateException ended) {
+            // 排队期间任务已被取消或结束
+            canceled.set(true);
+            return;
+        }
+
+        items.markRunning(item.getId());
+        boolean finished = false;
+        try {
+            byte[] input = read(item.getAssetId(), run.getUserId());
+            byte[] output = pipeline.apply(input, operations,
+                    () -> runs.load(run.getId()).getStatus() == RunStatus.running);
+            List<Map<String, Object>> outputs = store(run.getUserId(), output, formats);
+            items.markSucceeded(item.getId(), outputs);
+            succeeded.incrementAndGet();
+            finished = true;
+        } catch (BatchCanceledException canceledItem) {
+            // 任务已被用户取消：当前项保持 running，整批不再继续
+            canceled.set(true);
+        } catch (RuntimeException exception) {
+            log.warn("批量处理单张失败 run={} item={}", run.getId(), item.getId(), exception);
+            items.markFailed(item.getId(), message(exception));
+            failed.incrementAndGet();
+            finished = true;
+        } finally {
+            int done = completed.incrementAndGet();
+            if (finished) {
+                reportCompleted(run, done, total, steps);
+            }
+        }
+    }
+
+    /** 取消与完成竞争时任务可能已进入终态，此时不再上报进度。 */
+    private void reportCompleted(ToolRun run, int completed, int total, String steps) {
+        try {
+            runs.report(run.getId(), percentOf(completed, total),
+                    "已完成 " + completed + "/" + total + " 张：" + steps, null);
+        } catch (IllegalStateException ignored) {
+            // 任务已结束
+        }
+    }
+
+    private static int percentOf(int completed, int total) {
+        return 5 + Math.round(completed * 90f / total);
     }
 
     private List<Map<String, Object>> store(UUID userId, byte[] output, List<String> formats) {

@@ -134,6 +134,8 @@ services:
       MAX_ACTIVE_RUNS: ${MAX_ACTIVE_RUNS:-8}
       # 批量结果打包的原始素材总字节上限，默认 512 MB
       BATCH_EXPORT_MAX_BYTES: ${BATCH_EXPORT_MAX_BYTES:-536870912}
+      # 批量图片并发处理数，默认 3；调高会同时增加解码/合成的内存峰值
+      BATCH_CONCURRENCY: ${BATCH_CONCURRENCY:-3}
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75}
     ports:
       # 只绑定回环地址：公网入口统一走 nginx，宿主机调试仍可访问 7302

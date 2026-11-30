@@ -104,9 +104,9 @@ result: { "succeeded": 18, "failed": 2 }
 
 `BatchProcessHandler implements ToolHandler`（`tool=batch_process`）：
 
-1. 读取 params；按 `position` 遍历 `batch_items`。
-2. 已 `succeeded` 的项直接跳过（崩溃恢复重跑不重复产图）。
-3. 标记 `running`，`runs.report(progress, "第 i/N 张：步骤名", null)`。
+1. 读取 params；按 `position` 遍历 `batch_items`，用固定线程池做**有界并发**（`app.batch.concurrency`，默认 3，`BATCH_CONCURRENCY` 可覆盖；并发度 1 即串行）。
+2. 已 `succeeded` 的项直接跳过（崩溃恢复重跑不重复产图）；已 `failed` 的项计入失败数，不再调用模型。
+3. 标记 `running`，`runs.report(progress, "第 i/N 张：步骤名", null)`；每完成一张按已完成数上报，进度百分比只增不减（`ToolRun.report` 行锁 + `Math.max`）。
 4. 读取输入素材（边读边计数，单张上限沿用 20 MB 上传上限）。
 5. 按顺序执行操作，全部在字节层面：
    - `remove_background` → `MattingService.removeBackground`
@@ -118,7 +118,7 @@ result: { "succeeded": 18, "failed": 2 }
 7. 按 `formats` 重新编码（PNG 保留透明；JPG 以白底压平），`AssetService.createGenerated(user, data, AssetKind.export, AssetSource.tool)` 落库；产物上限 256 MB / 6000 万像素，不沿用上传的 20 MB / 5000 万像素。
 8. 一个事务内写 `batch_items.outputs` 与 `status=succeeded`。
 9. 单项异常：记 `failed + error`，继续下一张；恢复重跑时已 `failed` 的项直接计入，不重复调用模型。
-10. 每张开始前及每一步操作前重新加载 run 状态：已取消则抛 `BatchCanceledException` 停止整批，当前项保持 `running`，不标记失败。
+10. 每张开始前及每一步操作前重新加载 run 状态：已取消则抛 `BatchCanceledException`，取消标记让排队中的图片直接退出，当前项保持 `running`，不标记失败。
 11. 汇总：至少一张成功 → run `succeeded`；全部失败 → run `failed`，error 为「全部图片处理失败」。
 
 取消沿用现有 `ToolRunService.cancel`，对外暴露 `POST /api/runs/{id}/cancel`；恢复沿用 `RunRecovery`（`running` 超 15 分钟且锁不存在回 `queued`），处理器靠第 2、9 步保持幂等。
@@ -145,8 +145,9 @@ result: { "succeeded": 18, "failed": 2 }
 
 ### 限额与内存
 
-- 单批 ≤20 张、步骤 ≤5、格式 ≤2；串行处理，单张处理完立即释放。
-- 解码/合成走 `ImageWorkGuard`；放大走 `ImageOps.upscaleFits`；导出流式。
+- 单批 ≤20 张、步骤 ≤5、格式 ≤2；默认 3 张并发（可配），单张处理完立即释放。
+- 解码/合成走 `ImageWorkGuard`（4 个并发配额）；放大走 `ImageOps.upscaleFits`；导出流式。
+- 并发度越高总耗时越短，但解码/合成的内存峰值同步上升；1 GB 容器下不建议超过 4。
 - 批量任务占用一个队列消费者，锁租约按现有机制自动续期。
 
 ### 测试
@@ -173,4 +174,4 @@ result: { "succeeded": 18, "failed": 2 }
 - `replace_background` / `expand_canvas` 在批量里直接以整图为输入，与编辑器内"已拆层拍平"效果一致，但不保留图层；符合批量产出预期。
 - 产物 `source` 先用 `tool`，不新增枚举值，避免改动前端 `Asset` 契约；若后续要筛选批次，再加 `batch` 枚举与字段。
 - 崩溃恰好发生在"资产已写入、`batch_items` 未更新"之间会产生一张孤立素材；概率极低，暂不处理，恢复后重跑该图。
-- 批量最长耗时受图片数 × 操作数影响，串行是刻意选择；如果实际体验过慢，第二阶段再评估并发上限（受 1.6 GB 内存限制）。
+- 批量耗时受图片数 × 操作数影响；默认 3 张并发是速度与 1 GB 内存的折中。大图（>20 MP）批次建议把 `BATCH_CONCURRENCY` 降到 1–2，避免解码/合成峰值叠加。

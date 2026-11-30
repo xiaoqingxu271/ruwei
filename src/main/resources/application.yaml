@@ -51,6 +51,9 @@ app:
   cookie:
     name: session
     secure: ${COOKIE_SECURE:false}
+  batch:
+    # 批量图片并发处理数：越大越快，但每张解码/合成都会占用内存；1 表示退回串行
+    concurrency: ${BATCH_CONCURRENCY:3}
   s3:
     endpoint: ${S3_ENDPOINT:http://127.0.0.1:7313}
     public-endpoint: ${S3_PUBLIC_ENDPOINT:http://127.0.0.1:7313}

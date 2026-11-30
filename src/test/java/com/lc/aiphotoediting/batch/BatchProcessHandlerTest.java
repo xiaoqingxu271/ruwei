@@ -23,6 +23,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -158,6 +162,47 @@ class BatchProcessHandlerTest {
     }
 
     @Test
+    void processesImagesInParallel() throws Exception {
+        BatchItem first = item(firstAsset, 0);
+        BatchItem second = item(secondAsset, 1);
+        prepareRun(List.of("png"));
+        Asset firstSource = asset("a.png");
+        Asset secondSource = asset("b.png");
+        when(items.itemsOf(runId)).thenReturn(List.of(first, second));
+        when(assets.findForUser(firstAsset, userId)).thenReturn(Optional.of(firstSource));
+        when(assets.findForUser(secondAsset, userId)).thenReturn(Optional.of(secondSource));
+        when(storage.get("a.png")).thenReturn(new ByteArrayInputStream(new byte[]{1}));
+        when(storage.get("b.png")).thenReturn(new ByteArrayInputStream(new byte[]{2}));
+        Asset produced = produced();
+        when(assets.createGenerated(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
+                .thenReturn(produced);
+
+        CountDownLatch bothStarted = new CountDownLatch(2);
+        CountDownLatch release = new CountDownLatch(1);
+        when(pipeline.apply(any(), any(), any())).thenAnswer(invocation -> {
+            bothStarted.countDown();
+            release.await(2, TimeUnit.SECONDS);
+            return BatchPipelineTest.png(10, 10);
+        });
+
+        var driver = Executors.newSingleThreadExecutor();
+        try {
+            Future<Map<String, Object>> future = driver.submit(() -> handler(2).execute(run));
+            try {
+                assertThat(bothStarted.await(1, TimeUnit.SECONDS))
+                        .as("两张图应该同时进入处理")
+                        .isTrue();
+            } finally {
+                release.countDown();
+            }
+            Map<String, Object> result = future.get(5, TimeUnit.SECONDS);
+            assertThat(result).containsEntry("succeeded", 2).containsEntry("failed", 0);
+        } finally {
+            driver.shutdownNow();
+        }
+    }
+
+    @Test
     void reportsTheStepNamesInProgress() {
         BatchItem item = item(firstAsset, 0);
         prepareRun(List.of("png"));
@@ -201,8 +246,12 @@ class BatchProcessHandlerTest {
     }
 
     private BatchProcessHandler handler() {
+        return handler(1);
+    }
+
+    private BatchProcessHandler handler(int concurrency) {
         return new BatchProcessHandler(runs, items, assets, storage, pipeline,
-                new ImageWorkGuard());
+                new ImageWorkGuard(), concurrency);
     }
 
     private void prepareRun(List<String> formats) {
@@ -212,9 +261,7 @@ class BatchProcessHandlerTest {
         params.put("formats", formats);
         when(run.getId()).thenReturn(runId);
         when(run.getUserId()).thenReturn(userId);
-        when(run.getStatus()).thenReturn(com.lc.aiphotoediting.run.RunStatus.running);
         when(run.getParams()).thenReturn(params);
-        when(runs.load(runId)).thenReturn(run);
     }
 
     private BatchItem item(UUID assetId, int position) {

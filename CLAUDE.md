@@ -106,6 +106,7 @@
 - 导出打包在内存完成：读取素材必须边读边计数（`app.export.max-bytes`，默认 64 MB），画布导出前先按 4000 万像素拒绝；不要用 `readAllBytes` 或省略上限。
 - 放大后的像素上限由 `ImageOps.upscaleFits` 统一判断（6000 万），两个 Provider 都要走它；不要各自写死更大的阈值。
 - 解码与画布合成统一走 `ImageWorkGuard`（4 个并发配额，等待 30 秒后返回 503）；新增会解码大图或整张合成的入口必须包一层，不要直接调用 `ImageIO`/`new BufferedImage` 放大图。
+- 批量处理默认 3 张并发（`app.batch.concurrency`，`BATCH_CONCURRENCY` 覆盖），处理器内用固定线程池；调高前先确认容器内存与 `ImageWorkGuard` 配额，1 GB 容器不建议超过 4。
 
 ### 可观测性
 
