@@ -27,11 +27,15 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -39,6 +43,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -159,6 +164,19 @@ class BatchApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].run.id").value(runId))
                 .andExpect(jsonPath("$[0].items", hasSize(2)));
+
+        MvcResult archive = mvc.perform(get("/api/batches/" + runId + "/export").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("application/zip")))
+                .andExpect(header().string("Content-Disposition",
+                        containsString("filename*=UTF-8''batch-")))
+                .andReturn();
+        Map<String, byte[]> entries = unzip(archive.getResponse().getContentAsByteArray());
+        assertThat(entries).hasSize(5);
+        assertThat(entries).containsKey("manifest.json");
+        assertThat(new String(entries.get("manifest.json"), java.nio.charset.StandardCharsets.UTF_8))
+                .contains(runId.toString())
+                .contains("\"status\":\"succeeded\"");
     }
 
     @Test
@@ -220,6 +238,17 @@ class BatchApiTest {
 
         mvc.perform(get("/api/batches"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private static Map<String, byte[]> unzip(byte[] data) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(data))) {
+            ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) {
+                entries.put(entry.getName(), zip.readAllBytes());
+            }
+        }
+        return entries;
     }
 
     private void waitForTerminal(String runId, Cookie session) throws Exception {

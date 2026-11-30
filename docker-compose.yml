@@ -132,6 +132,8 @@ services:
       REGISTER_LIMIT_PER_HOUR: ${REGISTER_LIMIT_PER_HOUR:-10}
       RUNS_LIMIT_PER_HOUR: ${RUNS_LIMIT_PER_HOUR:-60}
       MAX_ACTIVE_RUNS: ${MAX_ACTIVE_RUNS:-8}
+      # 批量结果打包的原始素材总字节上限，默认 512 MB
+      BATCH_EXPORT_MAX_BYTES: ${BATCH_EXPORT_MAX_BYTES:-536870912}
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=75}
     ports:
       # 只绑定回环地址：公网入口统一走 nginx，宿主机调试仍可访问 7302

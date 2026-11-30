@@ -64,9 +64,7 @@ public class BatchQueryService {
         Set<UUID> assetIds = new LinkedHashSet<>();
         for (BatchItem item : batchItems) {
             assetIds.add(item.getAssetId());
-            for (UUID outputId : outputIds(item)) {
-                assetIds.add(outputId);
-            }
+            assetIds.addAll(BatchOutputs.assetIds(item));
         }
         Map<UUID, Asset> byId = assets.findAllForUser(assetIds, run.getUserId()).stream()
                 .collect(Collectors.toMap(Asset::getId, Function.identity()));
@@ -77,7 +75,7 @@ public class BatchQueryService {
             if (source == null) {
                 continue;
             }
-            List<AssetOut> outputs = outputIds(item).stream()
+            List<AssetOut> outputs = BatchOutputs.assetIds(item).stream()
                     .map(byId::get)
                     .filter(java.util.Objects::nonNull)
                     .map(asset -> AssetOut.from(asset, storage))
@@ -89,21 +87,5 @@ public class BatchQueryService {
                     outputs));
         }
         return new BatchOut(RunOut.of(run, List.of()), result, run.getCreatedAt());
-    }
-
-    private static List<UUID> outputIds(BatchItem item) {
-        List<UUID> ids = new ArrayList<>(item.getOutputs().size());
-        for (Map<String, Object> output : item.getOutputs()) {
-            Object raw = output.get("asset_id");
-            if (raw == null) {
-                continue;
-            }
-            try {
-                ids.add(UUID.fromString(raw.toString()));
-            } catch (IllegalArgumentException ignored) {
-                // 历史或手工数据里的非法 id 直接跳过，不影响整批展示
-            }
-        }
-        return ids;
     }
 }

@@ -219,6 +219,7 @@ docker compose --profile deploy --profile observability up -d
 | `LIMITS_ENABLED` | 防滥用限流开关，默认 `true`；只有受信环境才考虑关闭 |
 | `LOGIN_LIMIT_PER_5M` / `REGISTER_LIMIT_PER_HOUR` | 按客户端 IP 的登录 / 注册频率上限，默认 `10` / `10` |
 | `RUNS_LIMIT_PER_HOUR` / `MAX_ACTIVE_RUNS` | 每用户每小时提交上限（默认 `60`）与同时排队/执行上限（默认 `8`） |
+| `BATCH_EXPORT_MAX_BYTES` | 批量结果 ZIP 的原始素材总字节上限，默认 512 MB；超限返回 422 提示分批导出 |
 | `APP_IMAGE` | 应用镜像；本地构建默认 `ai-photo-editing:local`，CD 时设为 GHCR 的 tag |
 | `MINIO_IMAGE_TAG` | S3 服务镜像版本（`pgsty/silo`），默认已固定 release；升级前确认 Silo 发布说明 |
 | `BACKUP_RETENTION_DAYS` | `deploy/backup.sh` 保留天数，默认 14 |

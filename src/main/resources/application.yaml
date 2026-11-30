@@ -83,6 +83,8 @@ app:
   export:
     # 导出打包在内存里完成；超过上限直接拒绝，避免大素材把进程打爆
     max-bytes: ${EXPORT_MAX_BYTES:67108864}
+    # 批量结果流式打包，不占内存；仍限制整包原始字节，防止单次下载过大
+    batch-max-bytes: ${BATCH_EXPORT_MAX_BYTES:536870912}
   # 防滥用阈值；按实际容量和模型额度调整
   limits:
     enabled: ${LIMITS_ENABLED:true}
