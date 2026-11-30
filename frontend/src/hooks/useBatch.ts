@@ -45,9 +45,10 @@ export function useCreateBatch() {
   })
 }
 
-export function useExportBatch(id: string) {
-  return useMutation({
-    mutationFn: () => batchesApi.export(id),
-    onError: (error) => toast(errorMessage(error), 'danger'),
-  })
+/** 浏览器原生下载，ZIP 直接落盘；不再把整包读成 Blob 占用页面内存。 */
+export function useExportBatch() {
+  return (id: string) => {
+    batchesApi.export(id)
+    toast('正在打包，下载即将开始')
+  }
 }

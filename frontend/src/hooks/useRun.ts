@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { isTerminal, runsApi, type GenerateInput, type Run, type RunStatus } from '@/api/runs'
+import { errorMessage } from '@/hooks/useAuth'
 import { useSmoothedProgress } from '@/hooks/useSmoothedProgress'
+import { toast } from '@/stores/toasts'
 
 type Progress = Pick<Run, 'id' | 'tool' | 'status' | 'progress' | 'stage' | 'error' | 'result'>
 
@@ -10,6 +12,16 @@ const runKey = (id: string) => ['run', id]
 
 export function useGenerate() {
   return useMutation({ mutationFn: (input: GenerateInput) => runsApi.generate(input) })
+}
+
+/** 取消排队/执行中的任务；终态任务由服务端原样返回，重复点击不会报错。 */
+export function useCancelRun(runId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => runsApi.cancel(runId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: runKey(runId) }),
+    onError: (error) => toast(errorMessage(error), 'danger'),
+  })
 }
 
 /**

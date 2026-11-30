@@ -40,4 +40,5 @@ export function isTerminal(status: RunStatus) {
 export const runsApi = {
   generate: (input: GenerateInput) => api.post<Run>('/generations', input),
   get: (id: string) => api.get<Run>(`/runs/${id}`),
+  cancel: (id: string) => api.post<Run>(`/runs/${id}/cancel`),
 }

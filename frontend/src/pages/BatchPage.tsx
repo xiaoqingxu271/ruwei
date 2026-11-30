@@ -6,6 +6,7 @@ import { isTerminal } from '@/api/runs'
 import ImageDropzone from '@/components/ImageDropzone'
 import { useCreateBatch, useBatch, useBatches, useExportBatch } from '@/hooks/useBatch'
 import { errorMessage } from '@/hooks/useAuth'
+import { useCancelRun } from '@/hooks/useRun'
 import { useAssetLibrary, useUploadAsset } from '@/hooks/useAssets'
 import { formatDateTime } from '@/lib/format'
 import {
@@ -16,7 +17,6 @@ import {
   draftReady,
   operationsOf,
 } from '@/lib/batch'
-import { toast } from '@/stores/toasts'
 
 const MAX_IMAGES = 20
 
@@ -232,25 +232,14 @@ function Compose() {
 
 function Watch({ runId }: { runId: string }) {
   const { data, live, isError } = useBatch(runId)
-  const pack = useExportBatch(runId)
+  const exportBatch = useExportBatch()
+  const cancel = useCancelRun(runId)
   const done = live.status && isTerminal(live.status)
+  const canceled = live.status === 'canceled'
   const succeeded = data?.items.filter((item) => item.status === 'succeeded').length ?? 0
   const failed = data?.items.filter((item) => item.status === 'failed').length ?? 0
   const running = data?.items.filter((item) => item.status === 'running').length ?? 0
   const waiting = Math.max(0, (data?.items.length ?? 0) - succeeded - failed - running)
-
-  const download = () =>
-    pack.mutate(undefined, {
-      onSuccess: ({ blob, filename }) => {
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = filename
-        link.click()
-        URL.revokeObjectURL(url)
-        toast(`已打包 ${succeeded} 张`)
-      },
-    })
 
   if (!data && isError) {
     return (
@@ -273,7 +262,13 @@ function Watch({ runId }: { runId: string }) {
             批量进度
           </h1>
           <p className="text-muted mt-2 text-sm" role="status" aria-live="polite">
-            {done ? (failed ? `已完成，${failed} 张失败` : '全部完成') : live.stage || '处理中'}
+            {canceled
+              ? '任务已取消'
+              : done
+                ? failed
+                  ? `已完成，${failed} 张失败`
+                  : '全部完成'
+                : live.stage || '处理中'}
             <span className="text-ink ml-2 tabular-nums">{percent}%</span>
           </p>
         </div>
@@ -285,14 +280,25 @@ function Watch({ runId }: { runId: string }) {
             <Glyph d="M12 5v14M5 12h14" className="size-4" />
             新任务
           </Link>
+          {!done && (
+            <button
+              type="button"
+              disabled={cancel.isPending}
+              onClick={() => cancel.mutate()}
+              className="border-line text-muted hover:border-danger hover:text-danger flex items-center gap-2 rounded-[11px] border px-4 py-2.5 text-[13px] font-medium transition-colors disabled:opacity-40"
+            >
+              <Glyph d="m6 6 12 12M18 6 6 18" className="size-4" />
+              {cancel.isPending ? '取消中…' : '取消任务'}
+            </button>
+          )}
           <button
             type="button"
-            disabled={!done || succeeded === 0 || pack.isPending}
-            onClick={download}
+            disabled={!done || succeeded === 0}
+            onClick={() => exportBatch(runId)}
             className="bg-primary flex items-center gap-2 rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-[#0d0f11] transition-colors hover:bg-white disabled:opacity-40"
           >
             <Glyph d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" className="size-4" />
-            {pack.isPending ? '打包中…' : '打包下载'}
+            打包下载
           </button>
         </div>
       </header>
@@ -332,7 +338,6 @@ function Watch({ runId }: { runId: string }) {
       </div>
 
       {live.error && <p className="text-danger mb-3 text-sm">{live.error}</p>}
-      {pack.isError && <p className="text-danger mb-3 text-sm">{errorMessage(pack.error)}</p>}
 
       <ul className="space-y-2.5">
         {(data?.items ?? []).map((item, index) => {

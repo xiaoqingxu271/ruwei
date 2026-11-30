@@ -1,5 +1,5 @@
 import type { Asset } from '@/api/assets'
-import { api, apiError } from '@/api/client'
+import { api } from '@/api/client'
 import type { Run } from '@/api/runs'
 import type { BatchOp } from '@/lib/batch'
 
@@ -22,24 +22,17 @@ export type BatchInput = {
   formats: Array<'png' | 'jpg'>
 }
 
-export type ExportPack = {
-  blob: Blob
-  filename: string
-}
-
 export const batchesApi = {
   create: (input: BatchInput) => api.post<Run>('/batches', input),
   list: () => api.get<Batch[]>('/batches'),
   get: (id: string) => api.get<Batch>(`/batches/${id}`),
-  export: (id: string) => downloadZip(id),
-}
-
-async function downloadZip(id: string): Promise<ExportPack> {
-  const response = await fetch(`/api/batches/${id}/export`)
-  if (!response.ok) throw await apiError(response, '打包失败')
-  const encoded = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(
-    response.headers.get('Content-Disposition') ?? '',
-  )
-  const filename = encoded ? decodeURIComponent(encoded[1]) : '批量导出.zip'
-  return { blob: await response.blob(), filename }
+  /** 交给浏览器原生下载：ZIP 由服务端流式写出并直接落盘，整个包不进页面内存。 */
+  export: (id: string) => {
+    const link = document.createElement('a')
+    link.href = `/api/batches/${id}/export`
+    link.rel = 'noopener'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  },
 }

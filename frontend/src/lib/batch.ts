@@ -24,6 +24,9 @@ export const BATCH_STEPS: { id: BatchTool; label: string; hint: string }[] = [
 
 export const EXPAND_RATIOS: Ratio[] = ['1:1', '4:5', '9:16', '16:9']
 
+/** 固定执行顺序：同一组步骤无论勾选先后，都按界面从上到下跑。 */
+const TOOL_ORDER = BATCH_STEPS.map((step) => step.id)
+
 export type BatchDraft = {
   selected: BatchTool[]
   prompt: string
@@ -49,7 +52,7 @@ export const EMPTY_DRAFT: BatchDraft = {
 }
 
 export function operationsOf(draft: BatchDraft): BatchOp[] {
-  return draft.selected.map((tool) => {
+  return TOOL_ORDER.filter((tool) => draft.selected.includes(tool)).map((tool) => {
     if (tool === 'replace_background') return { tool, params: { prompt: draft.prompt.trim() } }
     if (tool === 'adjust_image') {
       return {
