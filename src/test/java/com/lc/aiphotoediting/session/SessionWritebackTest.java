@@ -73,7 +73,9 @@ class SessionWritebackTest {
     void requireInfrastructure() {
         try {
             storage.ensureBucket();
-            redis.getConnectionFactory().getConnection().ping();
+            try (var connection = redis.getConnectionFactory().getConnection()) {
+                connection.ping();
+            }
         } catch (RuntimeException exception) {
             Assumptions.abort("MinIO 或 Redis 不可用，跳过写回测试");
         }
