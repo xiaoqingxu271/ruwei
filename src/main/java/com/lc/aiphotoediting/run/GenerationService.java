@@ -65,4 +65,15 @@ public class GenerationService {
     public ToolRun get(UUID runId, UUID userId) {
         return runs.get(runId, userId);
     }
+
+    /**
+     * 用户主动取消：只处理排队/执行中的任务，终态直接返回原任务，避免重复取消报错。
+     */
+    public ToolRun cancel(UUID userId, UUID runId) {
+        ToolRun run = runs.get(runId, userId);
+        if (run.getStatus() != RunStatus.queued && run.getStatus() != RunStatus.running) {
+            return run;
+        }
+        return runs.cancel(runId);
+    }
 }

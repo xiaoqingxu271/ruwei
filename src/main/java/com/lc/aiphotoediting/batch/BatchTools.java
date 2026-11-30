@@ -1,6 +1,5 @@
 package com.lc.aiphotoediting.batch;
 
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -25,9 +24,5 @@ public final class BatchTools {
             "layer_id", "mask_asset_id", "revision", "image_asset_id");
 
     private BatchTools() {
-    }
-
-    public static List<String> formats() {
-        return List.of(BatchEncoder.PNG, BatchEncoder.JPG);
     }
 }

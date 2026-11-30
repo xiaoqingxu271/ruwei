@@ -17,7 +17,7 @@ public record BatchIn(
         @Size(max = 5, message = "最多选择 5 步处理")
         List<@Valid BatchOperationIn> operations,
 
-        @NotEmpty(message = "至少选择一种导出格式")
+        // 留空时服务端默认 PNG
         List<String> formats
 ) {
 }

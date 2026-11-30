@@ -73,9 +73,9 @@ class BatchProcessHandlerTest {
         when(assets.findForUser(secondAsset, userId)).thenReturn(Optional.of(secondSource));
         when(storage.get("a.png")).thenThrow(new IllegalStateException("读取失败"));
         when(storage.get("b.png")).thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
-        when(pipeline.apply(any(), any())).thenReturn(BatchPipelineTest.png(10, 10));
+        when(pipeline.apply(any(), any(), any())).thenReturn(BatchPipelineTest.png(10, 10));
         Asset produced = produced();
-        when(assets.createFromBytes(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
+        when(assets.createGenerated(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
                 .thenReturn(produced);
 
         Map<String, Object> result = handler().execute(run);
@@ -94,9 +94,9 @@ class BatchProcessHandlerTest {
         when(items.itemsOf(runId)).thenReturn(List.of(item));
         when(assets.findForUser(firstAsset, userId)).thenReturn(Optional.of(source));
         when(storage.get("a.png")).thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
-        when(pipeline.apply(any(), any())).thenReturn(BatchPipelineTest.png(10, 10));
+        when(pipeline.apply(any(), any(), any())).thenReturn(BatchPipelineTest.png(10, 10));
         Asset produced = produced();
-        when(assets.createFromBytes(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
+        when(assets.createGenerated(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
                 .thenReturn(produced);
 
         handler().execute(run);
@@ -120,17 +120,59 @@ class BatchProcessHandlerTest {
         when(items.itemsOf(runId)).thenReturn(List.of(done, pending));
         when(assets.findForUser(secondAsset, userId)).thenReturn(Optional.of(source));
         when(storage.get("b.png")).thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
-        when(pipeline.apply(any(), any())).thenReturn(BatchPipelineTest.png(10, 10));
+        when(pipeline.apply(any(), any(), any())).thenReturn(BatchPipelineTest.png(10, 10));
         Asset produced = produced();
-        when(assets.createFromBytes(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
+        when(assets.createGenerated(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
                 .thenReturn(produced);
 
         Map<String, Object> result = handler().execute(run);
 
-        verify(pipeline, times(1)).apply(any(), any());
+        verify(pipeline, times(1)).apply(any(), any(), any());
         verify(items, never()).markRunning(done.getId());
         verify(items, times(1)).markSucceeded(eq(pending.getId()), any());
         assertThat(result).containsEntry("succeeded", 2).containsEntry("failed", 0);
+    }
+
+    @Test
+    void countsPreviouslyFailedItemsInsteadOfCrashingOnRecovery() {
+        BatchItem failed = item(firstAsset, 0);
+        failed.start(Instant.now());
+        failed.fail("单张失败", Instant.now());
+        BatchItem pending = item(secondAsset, 1);
+        prepareRun(List.of("png"));
+        Asset source = asset("b.png");
+        when(items.itemsOf(runId)).thenReturn(List.of(failed, pending));
+        when(assets.findForUser(secondAsset, userId)).thenReturn(Optional.of(source));
+        when(storage.get("b.png")).thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
+        when(pipeline.apply(any(), any(), any())).thenReturn(BatchPipelineTest.png(10, 10));
+        Asset produced = produced();
+        when(assets.createGenerated(eq(userId), any(), eq(AssetKind.export), eq(AssetSource.tool)))
+                .thenReturn(produced);
+
+        Map<String, Object> result = handler().execute(run);
+
+        verify(items, never()).markRunning(failed.getId());
+        verify(items, never()).markFailed(eq(failed.getId()), any());
+        verify(items).markSucceeded(eq(pending.getId()), any());
+        assertThat(result).containsEntry("succeeded", 1).containsEntry("failed", 1);
+    }
+
+    @Test
+    void stopsTheBatchWhenTheUserCancels() {
+        BatchItem first = item(firstAsset, 0);
+        BatchItem second = item(secondAsset, 1);
+        prepareRun(List.of("png"));
+        Asset source = asset("a.png");
+        when(items.itemsOf(runId)).thenReturn(List.of(first, second));
+        when(assets.findForUser(firstAsset, userId)).thenReturn(Optional.of(source));
+        when(storage.get("a.png")).thenReturn(new ByteArrayInputStream(new byte[]{1, 2, 3}));
+        when(pipeline.apply(any(), any(), any())).thenThrow(new BatchCanceledException());
+
+        assertThatThrownBy(() -> handler().execute(run)).isInstanceOf(ToolException.class);
+
+        verify(items, never()).markFailed(any(), any());
+        verify(items, never()).markRunning(second.getId());
+        verify(pipeline, times(1)).apply(any(), any(), any());
     }
 
     @Test

@@ -76,7 +76,11 @@ public class BatchProcessHandler implements ToolHandler {
                 succeeded++;
                 continue;
             }
-            // 用户取消后不再继续处理后面的图片
+            // 恢复重跑时保留上次已判定失败的图片，不重复调用模型，也不让 start() 抛异常卡住任务
+            if (item.getStatus() == BatchItemStatus.failed) {
+                failed++;
+                continue;
+            }
             if (runs.load(run.getId()).getStatus() != RunStatus.running) {
                 break;
             }
@@ -86,10 +90,14 @@ public class BatchProcessHandler implements ToolHandler {
             items.markRunning(item.getId());
             try {
                 byte[] input = read(item.getAssetId(), run.getUserId());
-                byte[] output = pipeline.apply(input, operations);
+                byte[] output = pipeline.apply(input, operations,
+                        () -> runs.load(run.getId()).getStatus() == RunStatus.running);
                 List<Map<String, Object>> outputs = store(run.getUserId(), output, formats);
                 items.markSucceeded(item.getId(), outputs);
                 succeeded++;
+            } catch (BatchCanceledException canceled) {
+                // 任务已被用户取消：当前项保持 running，整批不再继续
+                break;
             } catch (RuntimeException exception) {
                 log.warn("批量处理单张失败 run={} item={}", run.getId(), item.getId(), exception);
                 items.markFailed(item.getId(), message(exception));
@@ -110,7 +118,7 @@ public class BatchProcessHandler implements ToolHandler {
         List<Map<String, Object>> outputs = new ArrayList<>(formats.size());
         for (String format : formats) {
             byte[] encoded = guard.run(() -> BatchEncoder.encode(output, format));
-            Asset asset = assets.createFromBytes(
+            Asset asset = assets.createGenerated(
                     userId, encoded, AssetKind.export, AssetSource.tool);
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("asset_id", asset.getId().toString());

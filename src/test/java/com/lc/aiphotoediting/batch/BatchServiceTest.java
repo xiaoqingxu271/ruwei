@@ -109,6 +109,73 @@ class BatchServiceTest {
     }
 
     @Test
+    void rejectsDuplicateOperations() {
+        UUID id = UUID.randomUUID();
+        when(assets.findForUser(id, userId)).thenReturn(Optional.of(asset));
+
+        assertThatThrownBy(() -> service().create(userId, input(
+                List.of(id),
+                List.of(op(BatchTools.REMOVE_BACKGROUND, Map.of()),
+                        op(BatchTools.REMOVE_BACKGROUND, Map.of())),
+                List.of("png"))))
+                .isInstanceOf(ToolParamException.class)
+                .hasMessageContaining("重复");
+    }
+
+    @Test
+    void dropsNullParameterValuesInsteadOfFailingTheRunLater() {
+        UUID id = UUID.randomUUID();
+        when(assets.findForUser(id, userId)).thenReturn(Optional.of(asset));
+        ToolRun run = org.mockito.Mockito.mock(ToolRun.class);
+        when(run.getId()).thenReturn(UUID.randomUUID());
+        when(runs.create(eq(userId), eq(null), eq(BatchTools.TOOL), any())).thenReturn(run);
+        Map<String, Object> params = new java.util.LinkedHashMap<>();
+        params.put("brightness", null);
+        params.put("contrast", 0.2);
+
+        service().create(userId, input(List.of(id),
+                List.of(op(BatchTools.ADJUST_IMAGE, params)), List.of("png")));
+
+        ArgumentCaptor<Map<String, Object>> captured = ArgumentCaptor.forClass(Map.class);
+        verify(runs).create(eq(userId), eq(null), eq(BatchTools.TOOL), captured.capture());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> operations =
+                (List<Map<String, Object>>) captured.getValue().get("operations");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> normalized = (Map<String, Object>) operations.get(0).get("params");
+        assertThat(normalized).containsEntry("contrast", 0.2).doesNotContainKey("brightness");
+    }
+
+    @Test
+    void rejectsNullOperationElements() {
+        UUID id = UUID.randomUUID();
+        when(assets.findForUser(id, userId)).thenReturn(Optional.of(asset));
+
+        assertThatThrownBy(() -> service().create(userId, input(List.of(id),
+                java.util.Arrays.asList(op(BatchTools.REMOVE_BACKGROUND, Map.of()), null),
+                List.of("png"))))
+                .isInstanceOf(ToolParamException.class)
+                .hasMessageContaining("格式");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void defaultsFormatsToPng() {
+        UUID id = UUID.randomUUID();
+        when(assets.findForUser(id, userId)).thenReturn(Optional.of(asset));
+        ToolRun run = org.mockito.Mockito.mock(ToolRun.class);
+        when(run.getId()).thenReturn(UUID.randomUUID());
+        when(runs.create(eq(userId), eq(null), eq(BatchTools.TOOL), any())).thenReturn(run);
+
+        service().create(userId, input(List.of(id),
+                List.of(op(BatchTools.REMOVE_BACKGROUND, Map.of())), null));
+
+        ArgumentCaptor<Map<String, Object>> captured = ArgumentCaptor.forClass(Map.class);
+        verify(runs).create(eq(userId), eq(null), eq(BatchTools.TOOL), captured.capture());
+        assertThat((List<String>) captured.getValue().get("formats")).containsExactly("png");
+    }
+
+    @Test
     void rejectsUnsupportedFormats() {
         UUID id = UUID.randomUUID();
         when(assets.findForUser(id, userId)).thenReturn(Optional.of(asset));

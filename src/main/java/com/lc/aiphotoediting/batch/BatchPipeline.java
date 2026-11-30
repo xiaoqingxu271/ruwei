@@ -14,6 +14,7 @@ import com.lc.aiphotoediting.tool.ToolException;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * 批量处理的纯像素管线：整图进、整图出，不读写画布，也不产生编辑会话。
@@ -40,8 +41,20 @@ public class BatchPipeline {
     }
 
     public byte[] apply(byte[] input, List<BatchOperation> operations) {
+        return apply(input, operations, () -> true);
+    }
+
+    /**
+     * 每步开始前检查任务是否仍在执行：取消后不再发起下一次模型调用，
+     * 最多等当前这一步返回。
+     */
+    public byte[] apply(byte[] input, List<BatchOperation> operations,
+                        BooleanSupplier stillRunning) {
         byte[] current = input;
         for (BatchOperation operation : operations) {
+            if (!stillRunning.getAsBoolean()) {
+                throw new BatchCanceledException();
+            }
             current = applyOne(current, operation);
         }
         return current;
@@ -71,9 +84,12 @@ public class BatchPipeline {
             case BatchTools.EXPAND_CANVAS -> {
                 Ratio ratio = ratioOf(string(operation.params(), "ratio", null));
                 int[] size = guard.run(() -> {
-                    ImageMeta meta = probe.probe(data);
+                    ImageMeta meta = probe.probeGenerated(data);
                     return Ratios.coverSize(meta.width(), meta.height(), ratio);
                 });
+                if ((long) size[0] * size[1] > ImageProbe.MAX_OUTPUT_PIXELS) {
+                    throw new ToolException("扩图目标尺寸过大，请选择更接近原图的比例");
+                }
                 yield first(provider.edit(new EditRequest(
                         string(operation.params(), "prompt", DEFAULT_EXPAND_PROMPT),
                         data, 1, size[0], size[1], null), null));

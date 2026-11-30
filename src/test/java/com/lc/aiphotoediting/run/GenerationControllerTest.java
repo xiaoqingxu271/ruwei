@@ -165,6 +165,30 @@ class GenerationControllerTest {
 
         mvc.perform(get("/api/runs/" + UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/runs/" + UUID.randomUUID() + "/cancel"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cancelReturnsTheRunAndIsIdempotent() throws Exception {
+        Cookie session = register();
+        MvcResult created = mvc.perform(post("/api/generations")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"prompt\":\"猫\",\"count\":1}"))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String runId = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        waitForTerminal(runId, session);
+
+        mvc.perform(post("/api/runs/" + runId + "/cancel").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(runId))
+                .andExpect(jsonPath("$.status").value("succeeded"));
+
+        mvc.perform(post("/api/runs/" + UUID.randomUUID() + "/cancel").cookie(session))
+                .andExpect(status().isNotFound());
     }
 
     @Test

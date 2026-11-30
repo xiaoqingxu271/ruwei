@@ -11,6 +11,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 public class AssetService {
@@ -33,8 +34,21 @@ public class AssetService {
     }
 
     public Asset createFromBytes(UUID userId, byte[] data, AssetKind kind, AssetSource source) {
+        return create(userId, data, kind, source, probe::probe);
+    }
+
+    /**
+     * 处理器产出的落库入口：放大或导出的 PNG 可能超过 20 MB 上传上限，
+     * 这里按产出上限校验，避免把正常结果当成非法上传拒绝。
+     */
+    public Asset createGenerated(UUID userId, byte[] data, AssetKind kind, AssetSource source) {
+        return create(userId, data, kind, source, probe::probeGenerated);
+    }
+
+    private Asset create(UUID userId, byte[] data, AssetKind kind, AssetSource source,
+                         Function<byte[], ImageMeta> inspect) {
         // 解码大图占内存最多，放进全局配额里，避免并发上传把堆打满
-        ImageMeta meta = guard.run(() -> probe.probe(data));
+        ImageMeta meta = guard.run(() -> inspect.apply(data));
         UUID id = UUID.randomUUID();
         String key = "users/%s/%s.%s".formatted(userId, id, meta.extension());
 

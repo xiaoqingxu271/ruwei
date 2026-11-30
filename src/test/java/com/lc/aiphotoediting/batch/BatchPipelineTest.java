@@ -4,7 +4,12 @@ import com.lc.aiphotoediting.asset.ImageProbe;
 import com.lc.aiphotoediting.config.ImageWorkGuard;
 import com.lc.aiphotoediting.config.MattingProperties;
 import com.lc.aiphotoediting.pixels.MattingService;
+import com.lc.aiphotoediting.provider.EditRequest;
+import com.lc.aiphotoediting.provider.GenerateRequest;
+import com.lc.aiphotoediting.provider.ImageProvider;
 import com.lc.aiphotoediting.provider.MockImageProvider;
+import com.lc.aiphotoediting.provider.ProgressCallback;
+import com.lc.aiphotoediting.tool.ToolException;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -17,8 +22,11 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BatchPipelineTest {
 
@@ -80,6 +88,35 @@ class BatchPipelineTest {
     }
 
     @Test
+    void rejectsExpansionTargetsOverTheOutputPixelBudget() {
+        ImageProvider refusing = provider(new AtomicInteger(), true);
+        BatchPipeline guarded = new BatchPipeline(refusing,
+                new MattingService(new MattingProperties("corner", "", "", 0)),
+                new ImageProbe(), new ImageWorkGuard());
+
+        assertThatThrownBy(() -> guarded.apply(png(9000, 150), List.of(
+                new BatchOperation("expand_canvas", Map.of("ratio", "1:1")))))
+                .isInstanceOf(ToolException.class)
+                .hasMessageContaining("过大");
+    }
+
+    @Test
+    void stopsBetweenOperationsWhenTheRunWasCanceled() {
+        AtomicInteger calls = new AtomicInteger();
+        BatchPipeline cancellable = new BatchPipeline(provider(calls, false),
+                new MattingService(new MattingProperties("corner", "", "", 0)),
+                new ImageProbe(), new ImageWorkGuard());
+        AtomicInteger checks = new AtomicInteger();
+        BooleanSupplier running = () -> checks.getAndIncrement() < 1;
+
+        assertThatThrownBy(() -> cancellable.apply(png(40, 30), List.of(
+                new BatchOperation("replace_background", Map.of("prompt", "木桌")),
+                new BatchOperation("replace_background", Map.of("prompt", "白墙"))), running))
+                .isInstanceOf(BatchCanceledException.class);
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
     void appliesOperationsInTheSubmittedOrder() {
         byte[] output = pipeline.apply(png(40, 30), List.of(
                 new BatchOperation("adjust_image", Map.of("brightness", 0.1)),
@@ -88,6 +125,38 @@ class BatchPipelineTest {
         BufferedImage image = decode(output);
         assertThat(image.getWidth()).isEqualTo(80);
         assertThat(image.getHeight()).isEqualTo(60);
+    }
+
+    private static ImageProvider provider(AtomicInteger calls, boolean refuse) {
+        return new ImageProvider() {
+            @Override
+            public String name() {
+                return "stub";
+            }
+
+            @Override
+            public List<byte[]> generate(GenerateRequest request, ProgressCallback onProgress) {
+                return List.of(png(4, 4));
+            }
+
+            @Override
+            public List<byte[]> edit(EditRequest request, ProgressCallback onProgress) {
+                if (refuse) {
+                    throw new AssertionError("不应调用图片模型");
+                }
+                calls.incrementAndGet();
+                return List.of(png(4, 4));
+            }
+
+            @Override
+            public byte[] upscale(byte[] image, int scale, ProgressCallback onProgress) {
+                if (refuse) {
+                    throw new AssertionError("不应调用图片模型");
+                }
+                calls.incrementAndGet();
+                return png(4, 4);
+            }
+        };
     }
 
     static byte[] png(int width, int height) {

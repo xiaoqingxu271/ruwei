@@ -74,6 +74,7 @@ public class BatchItem {
         startedAt = now;
         finishedAt = null;
         error = null;
+        outputs = List.of();
     }
 
     public void succeed(List<Map<String, Object>> outputs, Instant now) {

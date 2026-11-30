@@ -57,8 +57,9 @@ public class BatchController {
     }
 
     /**
-     * 先校验再写响应头：失败（未完成、无产物、超限）时还能由全局异常处理返回 4xx，
-     * 不会出现 200 状态加半截 ZIP。
+     * 先校验再写响应头：准备阶段的失败（未完成、无产物、总大小超限）仍走全局异常处理返回 4xx。
+     * 进入流式写出后响应头已发送，磁盘读取失败或实际大小超出上限只能中断连接，
+     * 浏览器会把这份不完整的 ZIP 当作下载失败。
      */
     @GetMapping("/{id}/export")
     public void export(@AuthenticationPrincipal User user, @PathVariable UUID id,

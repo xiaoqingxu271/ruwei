@@ -4,7 +4,6 @@ import com.lc.aiphotoediting.agent.tool.ToolRegistry;
 import com.lc.aiphotoediting.agent.tool.ToolSpec;
 import com.lc.aiphotoediting.asset.AssetNotFoundException;
 import com.lc.aiphotoediting.asset.AssetService;
-import com.lc.aiphotoediting.queue.QueueException;
 import com.lc.aiphotoediting.queue.RunQueue;
 import com.lc.aiphotoediting.run.RunQuotaService;
 import com.lc.aiphotoediting.run.ToolRun;
@@ -64,9 +63,6 @@ public class BatchService {
         try {
             items.createAll(run.getId(), assetIds);
             queue.enqueue(run.getId());
-        } catch (QueueException exception) {
-            runs.cancel(run.getId());
-            throw exception;
         } catch (RuntimeException exception) {
             runs.cancel(run.getId());
             throw exception;
@@ -99,10 +95,12 @@ public class BatchService {
     }
 
     private static List<String> formats(List<String> input) {
-        if (input == null || input.isEmpty()) {
-            throw new ToolParamException("至少选择一种导出格式");
-        }
         Set<String> normalized = new LinkedHashSet<>();
+        if (input == null || input.isEmpty()) {
+            // 与设计文档一致：未指定格式时默认 PNG
+            normalized.add(BatchEncoder.PNG);
+            return List.copyOf(normalized);
+        }
         for (String format : input) {
             String value = format == null ? "" : format.strip().toLowerCase(Locale.ROOT);
             if (!BatchEncoder.isSupported(value)) {
@@ -122,10 +120,17 @@ public class BatchService {
         }
 
         List<Map<String, Object>> normalized = new ArrayList<>(input.size());
+        Set<String> seen = new LinkedHashSet<>();
         for (BatchOperationIn operation : input) {
+            if (operation == null) {
+                throw new ToolParamException("处理步骤格式不正确");
+            }
             String tool = operation.tool() == null ? "" : operation.tool().strip();
             if (!BatchTools.ALLOWED.contains(tool)) {
                 throw new ToolParamException("不支持的批量处理步骤：" + tool);
+            }
+            if (!seen.add(tool)) {
+                throw new ToolParamException("同一步骤不能重复添加");
             }
             Map<String, Object> params = operation.params() == null ? Map.of() : operation.params();
             for (String key : params.keySet()) {
@@ -158,7 +163,7 @@ public class BatchService {
         Map<String, Object> filtered = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : params.entrySet()) {
             String key = entry.getKey();
-            if ("count".equals(key)) {
+            if ("count".equals(key) || entry.getValue() == null) {
                 continue;
             }
             if (properties.containsKey(key)) {

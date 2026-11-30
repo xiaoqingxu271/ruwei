@@ -90,12 +90,13 @@ result: { "succeeded": 18, "failed": 2 }
 | GET | `/api/batches?limit=20` | 当前用户的批量任务，按时间倒序 |
 | GET | `/api/batches/{id}` | `{run, items, created_at}`；items 含输入与输出素材（签名 URL） |
 | GET | `/api/batches/{id}/export` | 流式 ZIP + `manifest.json` |
+| POST | `/api/runs/{id}/cancel` | 取消排队/执行中的任务；终态任务原样返回（批量页复用） |
 
 校验（创建时一次性完成，失败直接 4xx，不产生任务）：
 
 - `asset_ids`：1–20 个、不可重复、全部属于当前用户（`AssetService.findForUser`）。
-- `operations`：1–5 个；`tool` 白名单为 5 个已实现工具；参数用 `ToolParamValidator` 按 `ToolRegistry` 的 schema 校验；拒绝 `mask_asset_id` / `revision` / `layer_id` 等会话专用参数。
-- `formats`：非空，子集 `{png, jpg}`，默认 `png`。
+- `operations`：1–5 个且工具不可重复；`tool` 白名单为 5 个已实现工具；参数用 `ToolParamValidator` 按 `ToolRegistry` 的 schema 校验；拒绝 `mask_asset_id` / `revision` / `layer_id` 等会话专用参数，值为 `null` 的参数直接丢弃。
+- `formats`：留空时默认 `png`；给定时子集 `{png, jpg}`。
 - 配额：`RunQuotaService.check(userId)`，批量整体算一次任务。
 
 ### 执行
@@ -113,19 +114,19 @@ result: { "succeeded": 18, "failed": 2 }
    - `upscale_image` → `ImageProvider.upscale`，像素上限由 Provider 内部的 `ImageOps.upscaleFits` 统一拒绝（不要绕过 Provider 直连）
    - `expand_canvas` → `Ratios.coverSize` 计算目标画幅，`ImageProvider.edit` 补全
 6. 解码/合成统一包在 `ImageWorkGuard` 内。
-7. 按 `formats` 重新编码（PNG 保留透明；JPG 以白底压平），`AssetService.createFromBytes(user, data, AssetKind.export, AssetSource.tool)` 落库。
+7. 按 `formats` 重新编码（PNG 保留透明；JPG 以白底压平），`AssetService.createGenerated(user, data, AssetKind.export, AssetSource.tool)` 落库；产物上限 256 MB / 6000 万像素，不沿用上传的 20 MB / 5000 万像素。
 8. 一个事务内写 `batch_items.outputs` 与 `status=succeeded`。
-9. 单项异常：记 `failed + error`，继续下一张。
-10. 每张开始前重新加载 run 状态：已取消/终态则停止，不覆盖他人结果。
+9. 单项异常：记 `failed + error`，继续下一张；恢复重跑时已 `failed` 的项直接计入，不重复调用模型。
+10. 每张开始前及每一步操作前重新加载 run 状态：已取消则抛 `BatchCanceledException` 停止整批，当前项保持 `running`，不标记失败。
 11. 汇总：至少一张成功 → run `succeeded`；全部失败 → run `failed`，error 为「全部图片处理失败」。
 
-取消沿用现有 `ToolRunService.cancel`；恢复沿用 `RunRecovery`（`running` 超 15 分钟且锁不存在回 `queued`），处理器靠第 2 步保持幂等。
+取消沿用现有 `ToolRunService.cancel`，对外暴露 `POST /api/runs/{id}/cancel`；恢复沿用 `RunRecovery`（`running` 超 15 分钟且锁不存在回 `queued`），处理器靠第 2、9 步保持幂等。
 
 ### 导出
 
 `GET /api/batches/{id}/export`：
 
-- 校验归属、`tool=batch_process`、任务终态且至少一项成功，否则 404/409。
+- 校验归属（他人/不存在 404）、`tool=batch_process`（404）、任务终态且至少一项成功（422）；准备阶段失败都在写响应头之前抛出。
 - `ZipOutputStream` 直接写响应体（`Content-Disposition` 用 RFC 5987 编码），边写边累计字节数：超过 `app.export.batch-max-bytes`（新增配置，默认 512 MB）立即中止并记录。
 - 目录结构：
   - `images/<序号>-<源素材短 id>-<格式>.<ext>`
@@ -137,7 +138,9 @@ result: { "succeeded": 18, "failed": 2 }
 
 - 移除 `BatchPage` 的 `BATCH_READY=false` 与相关分支；「投放尺寸」chip 置灰并提示「即将上线」，默认草稿不再包含它。
 - `useBatches()` 打开历史列表；结果页展示每项输出缩略图与失败原因（API 已给 `items[].outputs`）。
-- 其余保持现有契约，不改 API 类型。
+- 步骤顺序固定按界面从上到下（`BATCH_STEPS`），同一组选择与点击先后无关。
+- 结果页未完成时显示「取消任务」，调用 `POST /api/runs/{id}/cancel`。
+- 打包下载用浏览器原生导航，ZIP 直接落盘，不再先读成 Blob（避免 512 MB 包进页面内存）。
 
 ### 限额与内存
 
@@ -149,7 +152,9 @@ result: { "succeeded": 18, "failed": 2 }
 
 - `BatchServiceTest`：归属校验、重复素材、工具白名单、参数校验、格式校验。
 - `BatchProcessHandlerTest`：mock provider + 小图；5 种操作各自可用；单项失败不影响其它项；恢复重跑跳过已完成项。
-- `BatchExportTest`：ZIP 含 `manifest.json` 与所有成功项；零成功返回 409。
+- `BatchExportServiceTest`：ZIP 含 `manifest.json` 与所有成功项；未完成/零成功/超限被拒绝。
+- `BatchProcessHandlerTest`：单项失败继续、恢复跳过成功/失败项、取消后停止整批。
+- `GenerationServiceCancelTest` / `GenerationControllerTest`：取消排队/执行中任务、终态幂等、未登录 401。
 - Web 层：创建/列表/详情/导出、未登录 401、他人任务 404。
 - 前端 `npm run build` + mock 模式手动走一遍。
 
@@ -158,6 +163,7 @@ result: { "succeeded": 18, "failed": 2 }
 1. `feat(batch): 批量任务创建、队列执行与像素操作` —— 迁移、实体、服务、处理器、创建/列表/详情接口、测试、文档。
 2. `feat(batch): 批量结果流式打包导出` —— 导出接口、manifest、大小上限、测试。
 3. `feat(batch): 前端开启批量处理页` —— 移除置灰、投放尺寸置灰、结果预览；前端构建。
+4. `fix(batch): 取消任务、恢复与产物上限` —— 取消接口与前端按钮、恢复跳过失败项、产物上限、批次校验加固；测试与文档同步。
 
 每次提交前跑 `./mvnw test`（前端改动额外 `npm run build`）。
 

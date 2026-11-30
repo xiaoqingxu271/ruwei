@@ -44,4 +44,12 @@ public class GenerationController {
     ) {
         return outputs.output(generations.get(runId, user.getId()));
     }
+
+    @PostMapping("/runs/{runId}/cancel")
+    public RunOut cancel(
+            @AuthenticationPrincipal User user,
+            @PathVariable UUID runId
+    ) {
+        return outputs.output(generations.cancel(user.getId(), runId));
+    }
 }
