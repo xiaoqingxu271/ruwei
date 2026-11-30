@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 批量任务执行器：逐张读取素材、按提交顺序跑像素管线、落库产物。
@@ -67,6 +68,9 @@ public class BatchProcessHandler implements ToolHandler {
             throw new ToolException("任务缺少待处理图片");
         }
 
+        String steps = operations.stream()
+                .map(operation -> BatchTools.label(operation.tool()))
+                .collect(Collectors.joining(" → "));
         int succeeded = 0;
         int failed = 0;
         int total = batchItems.size();
@@ -86,7 +90,8 @@ public class BatchProcessHandler implements ToolHandler {
             }
 
             int percent = 5 + Math.round(index * 90f / total);
-            runs.report(run.getId(), percent, "第 " + (index + 1) + "/" + total + " 张", null);
+            runs.report(run.getId(), percent,
+                    "第 " + (index + 1) + "/" + total + " 张：" + steps, null);
             items.markRunning(item.getId());
             try {
                 byte[] input = read(item.getAssetId(), run.getUserId());

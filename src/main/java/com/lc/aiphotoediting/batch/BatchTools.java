@@ -1,5 +1,6 @@
 package com.lc.aiphotoediting.batch;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -23,6 +24,18 @@ public final class BatchTools {
     public static final Set<String> SESSION_ONLY_PARAMS = Set.of(
             "layer_id", "mask_asset_id", "revision", "image_asset_id");
 
+    private static final Map<String, String> LABELS = Map.of(
+            REMOVE_BACKGROUND, "去背景",
+            REPLACE_BACKGROUND, "换背景",
+            ADJUST_IMAGE, "调色",
+            UPSCALE_IMAGE, "超分",
+            EXPAND_CANVAS, "扩图");
+
     private BatchTools() {
+    }
+
+    /** 进度文案用的中文步骤名；未知工具退回原始 id。 */
+    public static String label(String tool) {
+        return LABELS.getOrDefault(tool, tool);
     }
 }

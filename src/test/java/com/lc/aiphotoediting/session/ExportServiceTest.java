@@ -1,5 +1,6 @@
 package com.lc.aiphotoediting.session;
 
+import com.lc.aiphotoediting.common.ExportRejectedException;
 import com.lc.aiphotoediting.asset.Asset;
 import com.lc.aiphotoediting.canvas.CanvasRenderer;
 import com.lc.aiphotoediting.canvas.LayerDocument;

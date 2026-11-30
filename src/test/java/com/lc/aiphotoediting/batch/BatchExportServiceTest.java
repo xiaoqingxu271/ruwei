@@ -5,7 +5,7 @@ import com.lc.aiphotoediting.asset.AssetService;
 import com.lc.aiphotoediting.run.RunStatus;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
-import com.lc.aiphotoediting.session.ExportRejectedException;
+import com.lc.aiphotoediting.common.ExportRejectedException;
 import com.lc.aiphotoediting.storage.StorageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

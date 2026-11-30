@@ -18,7 +18,6 @@ import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.session.CannotRedoException;
 import com.lc.aiphotoediting.session.CannotUndoException;
 import com.lc.aiphotoediting.session.EmptySelectionException;
-import com.lc.aiphotoediting.session.ExportRejectedException;
 import com.lc.aiphotoediting.session.SelectionUnavailableException;
 import com.lc.aiphotoediting.session.SessionConflictException;
 import com.lc.aiphotoediting.session.SessionNotFoundException;

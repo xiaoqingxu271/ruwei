@@ -71,7 +71,7 @@ result: { "succeeded": 18, "failed": 2 }
 | --- | --- | --- |
 | `id` | char(36) PK | |
 | `run_id` | char(36) NOT NULL | FK `tool_runs(id)` ON DELETE CASCADE |
-| `asset_id` | char(36) NOT NULL | FK `assets(id)`，输入素材 |
+| `asset_id` | char(36) NOT NULL | FK `assets(id)` ON DELETE RESTRICT（V9），删除素材不能静默清空批次历史 |
 | `position` | int NOT NULL | 提交顺序 |
 | `status` | varchar(16) NOT NULL | pending / running / succeeded / failed |
 | `error` | text NULL | 单张失败原因 |
@@ -89,6 +89,7 @@ result: { "succeeded": 18, "failed": 2 }
 | POST | `/api/batches` | `{asset_ids, operations, formats}` → 201 `Run` |
 | GET | `/api/batches?limit=20` | 当前用户的批量任务，按时间倒序 |
 | GET | `/api/batches/{id}` | `{run, items, created_at}`；items 含输入与输出素材（签名 URL） |
+| GET | `/api/batches/{id}/export/preflight` | 下载前预检，成功 204；失败与导出一致返回 404/422 |
 | GET | `/api/batches/{id}/export` | 流式 ZIP + `manifest.json` |
 | POST | `/api/runs/{id}/cancel` | 取消排队/执行中的任务；终态任务原样返回（批量页复用） |
 
@@ -140,7 +141,7 @@ result: { "succeeded": 18, "failed": 2 }
 - `useBatches()` 打开历史列表；结果页展示每项输出缩略图与失败原因（API 已给 `items[].outputs`）。
 - 步骤顺序固定按界面从上到下（`BATCH_STEPS`），同一组选择与点击先后无关。
 - 结果页未完成时显示「取消任务」，调用 `POST /api/runs/{id}/cancel`。
-- 打包下载用浏览器原生导航，ZIP 直接落盘，不再先读成 Blob（避免 512 MB 包进页面内存）。
+- 打包下载先调预检接口，通过后用浏览器原生导航，ZIP 直接落盘；不再先读成 Blob（避免 512 MB 包进页面内存），预检失败仍能在页面内提示。
 
 ### 限额与内存
 

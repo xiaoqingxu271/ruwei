@@ -57,6 +57,16 @@ public class BatchController {
     }
 
     /**
+     * 下载前的轻量预检：只跑与导出一致的校验，不读对象存储。
+     * 前端先调它，失败时在页面内提示；成功后再用浏览器原生导航流式下载。
+     */
+    @GetMapping("/{id}/export/preflight")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void exportPreflight(@AuthenticationPrincipal User user, @PathVariable UUID id) {
+        exports.prepare(user.getId(), id);
+    }
+
+    /**
      * 先校验再写响应头：准备阶段的失败（未完成、无产物、总大小超限）仍走全局异常处理返回 4xx。
      * 进入流式写出后响应头已发送，磁盘读取失败或实际大小超出上限只能中断连接，
      * 浏览器会把这份不完整的 ZIP 当作下载失败。

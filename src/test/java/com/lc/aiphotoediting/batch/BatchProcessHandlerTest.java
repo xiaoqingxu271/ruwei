@@ -158,6 +158,18 @@ class BatchProcessHandlerTest {
     }
 
     @Test
+    void reportsTheStepNamesInProgress() {
+        BatchItem item = item(firstAsset, 0);
+        prepareRun(List.of("png"));
+        when(items.itemsOf(runId)).thenReturn(List.of(item));
+        when(assets.findForUser(firstAsset, userId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> handler().execute(run)).isInstanceOf(ToolException.class);
+
+        verify(runs).report(runId, 5, "第 1/1 张：调色", null);
+    }
+
+    @Test
     void stopsTheBatchWhenTheUserCancels() {
         BatchItem first = item(firstAsset, 0);
         BatchItem second = item(secondAsset, 1);

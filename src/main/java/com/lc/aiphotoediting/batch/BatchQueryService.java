@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -53,22 +54,39 @@ public class BatchQueryService {
 
     @Transactional(readOnly = true)
     public List<BatchOut> list(UUID userId, int limit) {
-        return runs.recentForUserByTool(userId, BatchTools.TOOL, limit).stream()
-                .map(this::toOut)
+        List<ToolRun> recent = runs.recentForUserByTool(userId, BatchTools.TOOL, limit);
+        if (recent.isEmpty()) {
+            return List.of();
+        }
+        // 列表页一次取回所有任务的逐项记录与素材，避免每个任务各查一轮
+        List<UUID> runIds = recent.stream().map(ToolRun::getId).toList();
+        List<BatchItem> allItems = items.itemsOfRuns(runIds);
+        Map<UUID, Asset> byId = assetsById(userId, allItems);
+        Map<UUID, List<BatchItem>> byRun = allItems.stream()
+                .collect(Collectors.groupingBy(BatchItem::getRunId, LinkedHashMap::new,
+                        Collectors.toList()));
+
+        return recent.stream()
+                .map(run -> toOut(run, byRun.getOrDefault(run.getId(), List.of()), byId))
                 .toList();
     }
 
     private BatchOut toOut(ToolRun run) {
         List<BatchItem> batchItems = items.itemsOf(run.getId());
+        return toOut(run, batchItems, assetsById(run.getUserId(), batchItems));
+    }
 
+    private Map<UUID, Asset> assetsById(UUID userId, List<BatchItem> batchItems) {
         Set<UUID> assetIds = new LinkedHashSet<>();
         for (BatchItem item : batchItems) {
             assetIds.add(item.getAssetId());
             assetIds.addAll(BatchOutputs.assetIds(item));
         }
-        Map<UUID, Asset> byId = assets.findAllForUser(assetIds, run.getUserId()).stream()
+        return assets.findAllForUser(assetIds, userId).stream()
                 .collect(Collectors.toMap(Asset::getId, Function.identity()));
+    }
 
+    private BatchOut toOut(ToolRun run, List<BatchItem> batchItems, Map<UUID, Asset> byId) {
         List<BatchItemOut> result = new ArrayList<>(batchItems.size());
         for (BatchItem item : batchItems) {
             Asset source = byId.get(item.getAssetId());

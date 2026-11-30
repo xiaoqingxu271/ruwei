@@ -5,9 +5,11 @@ import com.lc.aiphotoediting.asset.AssetService;
 import com.lc.aiphotoediting.run.RunNotFoundException;
 import com.lc.aiphotoediting.run.ToolRun;
 import com.lc.aiphotoediting.run.ToolRunService;
-import com.lc.aiphotoediting.session.ExportRejectedException;
+import com.lc.aiphotoediting.common.ExportRejectedException;
 import com.lc.aiphotoediting.storage.StorageException;
 import com.lc.aiphotoediting.storage.StorageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +41,7 @@ import java.util.zip.ZipOutputStream;
 @Service
 public class BatchExportService {
 
+    private static final Logger log = LoggerFactory.getLogger(BatchExportService.class);
     private static final DateTimeFormatter DAY =
             DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneOffset.UTC);
     private static final int BUFFER_BYTES = 64 * 1024;
@@ -171,7 +174,13 @@ public class BatchExportService {
             zip.closeEntry();
             zip.finish();
             zip.flush();
+        } catch (ExportRejectedException exception) {
+            // 响应头已发送，无法再换成 4xx；只能中止流并让浏览器把下载标记为失败
+            log.debug("批量导出超过上限，中止流：{}", export.filename());
+            throw exception;
         } catch (IOException exception) {
+            // 客户端断开或对象读取失败都表现为写流异常，靠 debug 日志区分原因
+            log.debug("批量导出流中断：{}", export.filename(), exception);
             throw new StorageException("导出打包失败", exception);
         }
     }

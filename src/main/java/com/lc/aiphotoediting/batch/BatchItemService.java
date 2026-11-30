@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,6 +34,15 @@ public class BatchItemService {
     @Transactional(readOnly = true)
     public List<BatchItem> itemsOf(UUID runId) {
         return items.findByRunIdOrderByPositionAsc(runId);
+    }
+
+    /** 列表页一次取回多个任务的逐项记录，避免按任务循环查询。 */
+    @Transactional(readOnly = true)
+    public List<BatchItem> itemsOfRuns(Collection<UUID> runIds) {
+        if (runIds == null || runIds.isEmpty()) {
+            return List.of();
+        }
+        return items.findByRunIdInOrderByPositionAsc(runIds);
     }
 
     @Transactional

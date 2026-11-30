@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -109,13 +110,26 @@ class BatchApiTest {
     @Autowired
     private StringRedisTemplate redis;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @BeforeEach
     void requireInfrastructure() {
-        try {
-            redis.getConnectionFactory().getConnection().ping();
+        try (var connection = redis.getConnectionFactory().getConnection()) {
+            connection.ping();
         } catch (RuntimeException exception) {
             org.junit.jupiter.api.Assumptions.abort("Redis 不可用，跳过批量接口测试");
         }
+    }
+
+    @Test
+    void protectsBatchHistoryWhenSourceAssetIsDeleted() {
+        String rule = jdbc.queryForObject("""
+                SELECT DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS
+                WHERE CONSTRAINT_SCHEMA = DATABASE()
+                  AND CONSTRAINT_NAME = 'fk_batch_items_asset'
+                """, String.class);
+        assertThat(rule).isEqualTo("RESTRICT");
     }
 
     @Test
@@ -164,6 +178,9 @@ class BatchApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].run.id").value(runId))
                 .andExpect(jsonPath("$[0].items", hasSize(2)));
+
+        mvc.perform(get("/api/batches/" + runId + "/export/preflight").cookie(session))
+                .andExpect(status().isNoContent());
 
         MvcResult archive = mvc.perform(get("/api/batches/" + runId + "/export").cookie(session))
                 .andExpect(status().isOk())
@@ -237,6 +254,9 @@ class BatchApiTest {
                 .andExpect(status().isUnauthorized());
 
         mvc.perform(get("/api/batches"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(get("/api/batches/" + UUID.randomUUID() + "/export/preflight"))
                 .andExpect(status().isUnauthorized());
     }
 
