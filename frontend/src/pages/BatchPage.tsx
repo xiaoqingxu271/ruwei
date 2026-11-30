@@ -232,7 +232,7 @@ function Compose() {
 
 function Watch({ runId }: { runId: string }) {
   const { data, live, isError } = useBatch(runId)
-  const exportBatch = useExportBatch()
+  const pack = useExportBatch()
   const cancel = useCancelRun(runId)
   const done = live.status && isTerminal(live.status)
   const canceled = live.status === 'canceled'
@@ -293,12 +293,12 @@ function Watch({ runId }: { runId: string }) {
           )}
           <button
             type="button"
-            disabled={!done || succeeded === 0}
-            onClick={() => exportBatch(runId)}
+            disabled={!done || succeeded === 0 || pack.isPending}
+            onClick={() => pack.mutate(runId)}
             className="bg-primary flex items-center gap-2 rounded-[11px] px-4 py-2.5 text-[13px] font-semibold text-[#0d0f11] transition-colors hover:bg-white disabled:opacity-40"
           >
             <Glyph d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" className="size-4" />
-            打包下载
+            {pack.isPending ? '打包中…' : '打包下载'}
           </button>
         </div>
       </header>

@@ -45,10 +45,17 @@ export function useCreateBatch() {
   })
 }
 
-/** 浏览器原生下载，ZIP 直接落盘；不再把整包读成 Blob 占用页面内存。 */
+/**
+ * 先预检再交给浏览器原生下载：ZIP 直接落盘，不把整包读成 Blob 占用页面内存；
+ * 预检失败（未完成、无产物、超限）仍能在页面内提示。
+ */
 export function useExportBatch() {
-  return (id: string) => {
-    batchesApi.export(id)
-    toast('正在打包，下载即将开始')
-  }
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await batchesApi.preflight(id)
+      batchesApi.export(id)
+    },
+    onSuccess: () => toast('正在打包，下载即将开始'),
+    onError: (error) => toast(errorMessage(error), 'danger'),
+  })
 }
