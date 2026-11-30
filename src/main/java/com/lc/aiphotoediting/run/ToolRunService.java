@@ -134,4 +134,11 @@ public class ToolRunService {
         int size = Math.max(1, Math.min(limit, 200));
         return repository.findByUserIdOrderByCreatedAtDesc(userId, PageRequest.of(0, size));
     }
+
+    @Transactional(readOnly = true)
+    public List<ToolRun> recentForUserByTool(UUID userId, String tool, int limit) {
+        int size = Math.max(1, Math.min(limit, 50));
+        return repository.findByUserIdAndToolOrderByCreatedAtDesc(
+                userId, tool, PageRequest.of(0, size));
+    }
 }

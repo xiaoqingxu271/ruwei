@@ -6,6 +6,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -75,5 +76,15 @@ public class AssetService {
 
     public Optional<Asset> findForUser(UUID assetId, UUID userId) {
         return assets.findByIdAndUserId(assetId, userId);
+    }
+
+    /**
+     * 一次取回多条素材，供批量详情/列表避免逐条查询。
+     */
+    public List<Asset> findAllForUser(Collection<UUID> ids, UUID userId) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return assets.findByIdInAndUserId(ids, userId);
     }
 }

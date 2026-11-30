@@ -19,6 +19,9 @@ public interface ToolRunRepository extends JpaRepository<ToolRun, UUID> {
 
     List<ToolRun> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 
+    List<ToolRun> findByUserIdAndToolOrderByCreatedAtDesc(
+            UUID userId, String tool, Pageable pageable);
+
     List<ToolRun> findByStatusAndCreatedAtBefore(RunStatus status, Instant cutoff, Pageable pageable);
 
     List<ToolRun> findByStatusAndStartedAtBefore(RunStatus status, Instant cutoff, Pageable pageable);

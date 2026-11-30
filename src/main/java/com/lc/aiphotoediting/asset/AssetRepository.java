@@ -16,4 +16,6 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
             UUID userId, Collection<AssetKind> kinds, Pageable pageable);
 
     Optional<Asset> findByIdAndUserId(UUID id, UUID userId);
+
+    List<Asset> findByIdInAndUserId(Collection<UUID> ids, UUID userId);
 }
